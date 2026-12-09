@@ -1,4 +1,4 @@
-import type { SVGProps } from 'react'
+import Image from 'next/image'
 
 /** Bộ icon dùng chung (giữ nguyên path từ bản gốc Figma). */
 
@@ -18,14 +18,17 @@ const base = (size: number) => ({
   'aria-hidden': true,
 })
 
-export const BrandMark = (props: SVGProps<SVGSVGElement>) => (
-  <svg viewBox="0 0 42 34" {...props}>
-    <path
-      d="M4 24C13 23 15 13 20 5c2 8 8 12 18 13-6 3-10 7-12 12-4-4-8-6-13-5l5-7C12 21 8 23 4 24Z"
-      fill="currentColor"
-    />
-    <circle cx="24" cy="10" r="1.5" fill="white" />
-  </svg>
+/** Logo chim A.I.R — ảnh gốc ở public/images/brand/air-logo.jpg, bản cắt nền trong suốt dùng ở đây. */
+export const BrandMark = ({ className }: { className?: string }) => (
+  <Image
+    className={className}
+    src="/images/brand/air-logo-mark.png"
+    alt=""
+    aria-hidden
+    width={256}
+    height={256}
+    priority
+  />
 )
 
 export const Search = ({ size = 20 }: IconProps) => (
