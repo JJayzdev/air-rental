@@ -22,7 +22,6 @@ export const metadata: Metadata = {
     'thuê tablet',
     'thuê thiết bị công nghệ',
   ],
-  icons: { icon: '/favicon.svg' },
   openGraph: {
     siteName: 'A.I.R Rental',
     locale: 'vi_VN',
