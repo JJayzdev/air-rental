@@ -4,12 +4,9 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useActionState, useEffect, useMemo, useState, useTransition } from 'react'
 import type { CatalogProduct } from '@/features/products/catalog-data'
-import {
-  getBookingCalendar,
-  createRentalBooking,
-  type BookingActionState,
-} from '@/features/booking/actions'
-import { previewRentalQuote, type RentalQuotePreview } from '@/features/pricing/actions'
+import { createRentalBooking, type BookingActionState } from '@/features/booking/actions'
+import type { RentalQuotePreview } from '@/features/pricing/quote-preview'
+import { fetchBookingCalendar, fetchRentalQuote } from './booking-api.ts'
 import { rentalQuoteKey } from '@/features/pricing/pricing.ts'
 import type { DeliveryZoneView } from '@/features/pricing/types.ts'
 import { rentalDays } from '@/features/booking/domain.ts'
@@ -19,6 +16,7 @@ import {
   rotateBookingKey,
 } from '@/features/booking/idempotency-key.ts'
 import { money } from '@/lib/format'
+import { RentalDateCalendar } from './rental-date-calendar'
 import {
   EMPTY_RENTAL_CART,
   readRentalCartFromStorage,
@@ -147,6 +145,7 @@ export function RentalCartPanel({
     return product && !product.isSample
   })
   const unknownItemCount = cart.items.length - validItems.length
+  const totalCartQuantity = cart.items.reduce((sum, item) => sum + item.quantity, 0)
   const itemFingerprint = JSON.stringify(validItems)
   const selectedZone = deliveryZones.find((zone) => zone.id === deliveryZoneId) ?? null
   const code = discountCode.trim().toUpperCase()
@@ -191,31 +190,35 @@ export function RentalCartPanel({
     ) {
       return
     }
-    let cancelled = false
-    void previewRentalQuote(quoteInput)
-      .then((result) => {
-        if (cancelled) return
-        if (result.error || !result.quote) {
+    // Chờ người dùng gõ xong (mã giảm giá) rồi mới tính; huỷ request cũ khi đầu vào đổi.
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      fetchRentalQuote(quoteInput, controller.signal)
+        .then((result) => {
+          if (controller.signal.aborted) return
+          if (result.error || !result.quote) {
+            setQuoteResult(null)
+            setQuoteError({
+              pricingKey: pricingFingerprint,
+              message: result.error ?? 'Chưa tính được giá thuê.',
+            })
+            return
+          }
+          setQuoteResult({ ...result.quote, pricingKey: pricingFingerprint })
+          setQuoteError(null)
+        })
+        .catch(() => {
+          if (controller.signal.aborted) return
           setQuoteResult(null)
           setQuoteError({
             pricingKey: pricingFingerprint,
-            message: result.error ?? 'Chưa tính được giá thuê.',
+            message: 'Chưa kết nối được để tính báo giá.',
           })
-          return
-        }
-        setQuoteResult({ ...result.quote, pricingKey: pricingFingerprint })
-        setQuoteError(null)
-      })
-      .catch(() => {
-        if (cancelled) return
-        setQuoteResult(null)
-        setQuoteError({
-          pricingKey: pricingFingerprint,
-          message: 'Chưa kết nối được để tính báo giá.',
         })
-      })
+    }, 300)
     return () => {
-      cancelled = true
+      clearTimeout(timer)
+      controller.abort()
     }
     // The key captures all amount-affecting values, including normalized code and zone.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -223,10 +226,12 @@ export function RentalCartPanel({
 
   useEffect(() => {
     if (!hydrated || validItems.length === 0) return
-    let cancelled = false
+    const controller = new AbortController()
     startTransition(async () => {
-      const result = await getBookingCalendar({ items: validItems })
-      if (cancelled) return
+      const result = await fetchBookingCalendar({ items: validItems }, controller.signal).catch(
+        () => null,
+      )
+      if (!result || controller.signal.aborted) return
       setStartDates(result.dates)
       setCalendarItemsKey(itemFingerprint)
       setCalendarError(result.error ?? '')
@@ -234,19 +239,20 @@ export function RentalCartPanel({
         setCart((current) => setRentalDates(current))
       }
     })
-    return () => {
-      cancelled = true
-    }
+    return () => controller.abort()
     // The date list is recalculated whenever products or quantities change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated, itemFingerprint])
 
   useEffect(() => {
     if (!hydrated || !cart.start || validItems.length === 0) return
-    let cancelled = false
+    const controller = new AbortController()
     startTransition(async () => {
-      const result = await getBookingCalendar({ items: validItems, start: cart.start })
-      if (cancelled) return
+      const result = await fetchBookingCalendar(
+        { items: validItems, start: cart.start },
+        controller.signal,
+      ).catch(() => null)
+      if (!result || controller.signal.aborted) return
       setEndDates(result.dates)
       setEndCalendarKey(`${itemFingerprint}:${cart.start}`)
       setCalendarError(result.error ?? '')
@@ -254,9 +260,7 @@ export function RentalCartPanel({
         setCart((current) => setRentalDates(current, current.start))
       }
     })
-    return () => {
-      cancelled = true
-    }
+    return () => controller.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated, itemFingerprint, cart.start])
 
@@ -346,23 +350,65 @@ export function RentalCartPanel({
                       : `${money(product?.pricePerDayVnd ?? 0)} / ngày · giá tham khảo`}
                   </p>
                 </div>
-                <label>
-                  <span>Số lượng</span>
-                  <input
-                    aria-label={`Số lượng ${product?.name ?? 'sản phẩm'}`}
-                    type="number"
-                    min={0}
-                    max={20}
-                    value={item.quantity}
-                    onChange={(event) => {
-                      // Ô trống khi đang xoá để gõ số mới: Number('') = 0 sẽ xoá luôn dòng
-                      // khỏi giỏ. Chỉ xoá khi người dùng thật sự nhập 0.
-                      if (event.target.value.trim() === '') return
-                      const quantity = Number(event.target.value)
-                      updateCart((current) => setRentalQuantity(current, item.productId, quantity))
-                    }}
-                  />
-                </label>
+                <div className="rental-cart-line-controls">
+                  <div className="rental-qty-field">
+                    <span>Số lượng</span>
+                    <div className="rental-qty-stepper">
+                      <button
+                        type="button"
+                        className="rental-qty-btn"
+                        aria-label={`Giảm số lượng ${product?.name ?? 'sản phẩm'}`}
+                        disabled={item.quantity <= 1}
+                        onClick={() =>
+                          updateCart((current) =>
+                            setRentalQuantity(current, item.productId, item.quantity - 1),
+                          )
+                        }
+                      >
+                        −
+                      </button>
+                      <input
+                        aria-label={`Số lượng ${product?.name ?? 'sản phẩm'}`}
+                        type="number"
+                        min={0}
+                        max={20}
+                        value={item.quantity}
+                        onChange={(event) => {
+                          // Ô trống khi đang xoá để gõ số mới: Number('') = 0 sẽ xoá luôn dòng
+                          // khỏi giỏ. Chỉ xoá khi người dùng thật sự nhập 0.
+                          if (event.target.value.trim() === '') return
+                          const quantity = Number(event.target.value)
+                          updateCart((current) =>
+                            setRentalQuantity(current, item.productId, quantity),
+                          )
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="rental-qty-btn"
+                        aria-label={`Tăng số lượng ${product?.name ?? 'sản phẩm'}`}
+                        disabled={totalCartQuantity >= 20}
+                        onClick={() =>
+                          updateCart((current) =>
+                            setRentalQuantity(current, item.productId, item.quantity + 1),
+                          )
+                        }
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="rental-cart-remove"
+                    aria-label={`Xoá ${product?.name ?? 'sản phẩm'} khỏi giỏ`}
+                    onClick={() =>
+                      updateCart((current) => setRentalQuantity(current, item.productId, 0))
+                    }
+                  >
+                    Xoá
+                  </button>
+                </div>
               </article>
             )
           })}
@@ -380,42 +426,57 @@ export function RentalCartPanel({
           Lịch chỉ hiển thị ngày có đủ máy cho toàn bộ giỏ. Đơn sẽ kiểm tra lại tồn kho khi xác
           nhận.
         </p>
-        <label htmlFor="rental-start">Ngày nhận</label>
-        <select
-          id="rental-start"
-          value={cart.start ?? ''}
-          disabled={!hasAllProducts || pendingCalendar}
-          onChange={(event) =>
-            updateCart((current) => setRentalDates(current, event.target.value || undefined))
-          }
-          data-testid="rental-start"
-        >
-          <option value="">Chọn ngày nhận</option>
-          {currentStartDates.map((date) => (
-            <option key={date} value={date}>
-              {formatDate(date)}
-            </option>
-          ))}
-        </select>
-        <label htmlFor="rental-end">Ngày trả</label>
-        <select
-          id="rental-end"
-          value={cart.end ?? ''}
-          disabled={!cart.start || pendingCalendar}
-          onChange={(event) =>
-            updateCart((current) =>
-              setRentalDates(current, current.start, event.target.value || undefined),
-            )
-          }
-          data-testid="rental-end"
-        >
-          <option value="">Chọn ngày trả</option>
-          {currentEndDates.map((date) => (
-            <option key={date} value={date}>
-              {formatDate(date)}
-            </option>
-          ))}
-        </select>
+        <div className="rental-date-selects">
+          <label htmlFor="rental-start">
+            Ngày nhận
+            <select
+              id="rental-start"
+              value={cart.start ?? ''}
+              disabled={!hasAllProducts || pendingCalendar}
+              onChange={(event) =>
+                updateCart((current) => setRentalDates(current, event.target.value || undefined))
+              }
+              data-testid="rental-start"
+            >
+              <option value="">Chọn ngày nhận</option>
+              {currentStartDates.map((date) => (
+                <option key={date} value={date}>
+                  {formatDate(date)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label htmlFor="rental-end">
+            Ngày trả
+            <select
+              id="rental-end"
+              value={cart.end ?? ''}
+              disabled={!cart.start || pendingCalendar}
+              onChange={(event) =>
+                updateCart((current) =>
+                  setRentalDates(current, current.start, event.target.value || undefined),
+                )
+              }
+              data-testid="rental-end"
+            >
+              <option value="">Chọn ngày trả</option>
+              {currentEndDates.map((date) => (
+                <option key={date} value={date}>
+                  {formatDate(date)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <RentalDateCalendar
+          startDate={cart.start}
+          endDate={cart.end}
+          availableStartDates={currentStartDates}
+          availableEndDates={currentEndDates}
+          disabled={!hasAllProducts}
+          loading={pendingCalendar}
+          onChange={(start, end) => updateCart((current) => setRentalDates(current, start, end))}
+        />
         {calendarError && (
           <p className="rental-error" role="status">
             {calendarError}

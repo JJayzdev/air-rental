@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import Image from 'next/image'
 import { FavoriteToggle } from '@/features/favorites/favorite-toggle'
+import { CatalogFilterForm } from '@/features/products/catalog-filter-form'
 import { readViewerFavorites } from '@/features/favorites/server-data'
 import { getCatalog } from '@/features/products/catalog-server'
 import {
@@ -99,52 +100,12 @@ export default async function CatalogPage({
           </aside>
         )}
 
-        <form className="catalog-filters" action="/san-pham" method="get">
-          <label>
-            Từ khoá
-            <input
-              name="q"
-              defaultValue={filters.query}
-              maxLength={100}
-              placeholder="Tên hoặc cấu hình"
-            />
-          </label>
-          <label>
-            Danh mục
-            <select name="danh-muc" defaultValue={filters.category}>
-              {CATALOG_CATEGORIES.map((category) => (
-                <option key={category.slug} value={category.slug}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Sắp xếp
-            <select
-              name="sap-xep"
-              defaultValue={
-                filters.sort === 'popular'
-                  ? 'pho-bien'
-                  : filters.sort === 'price-asc'
-                    ? 'gia-tang'
-                    : 'gia-giam'
-              }
-            >
-              <option value="pho-bien">Thứ tự mặc định</option>
-              <option value="gia-tang">Giá thấp đến cao</option>
-              <option value="gia-giam">Giá cao đến thấp</option>
-            </select>
-          </label>
-          <button className="primary" type="submit">
-            Lọc sản phẩm
-          </button>
-          {filters.category !== 'all' || filters.sort !== 'popular' || filters.query ? (
-            <Link className="catalog-reset" href="/san-pham">
-              Xoá bộ lọc
-            </Link>
-          ) : null}
-        </form>
+        <CatalogFilterForm
+          key={`${filters.category}:${filters.sort}:${filters.query}`}
+          query={filters.query}
+          category={filters.category}
+          sort={filters.sort}
+        />
 
         <div className="catalog-category-links" aria-label="Danh mục sản phẩm">
           {CATALOG_CATEGORIES.map((category) => (

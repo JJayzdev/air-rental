@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { BrandMark, Cart, Search, User } from '@/components/ui/Icons'
 import { AccountMenu } from '@/components/layout/account-menu'
 import { CartBadge } from '@/components/layout/cart-badge'
+import { MobileNavDrawer } from '@/components/layout/mobile-nav-drawer'
 import { getVerifiedAppRole } from '@/lib/supabase/auth'
 import { supabaseIsConfigured } from '@/lib/supabase/server'
 
@@ -38,6 +39,20 @@ export async function SiteHeader({ active }: { active?: SiteSection }) {
     : { user: null, role: null }
   const { user, role } = session
 
+  const mobileLinks = [
+    ...PRIMARY_LINKS.map((link) => ({
+      href: link.href,
+      label: link.label,
+      active: active === link.section,
+    })),
+    ...(user
+      ? [
+          { href: '/don-thue', label: 'Đơn của tôi', active: active === 'orders' },
+          ...(role === 'partner' ? [{ href: '/partner', label: 'Đối tác', active: false }] : []),
+        ]
+      : []),
+  ]
+
   return (
     <header className="header site-header">
       <div className="shell header-inner site-header-inner">
@@ -50,7 +65,7 @@ export async function SiteHeader({ active }: { active?: SiteSection }) {
           </span>
         </Link>
 
-        <nav className="desktop-nav catalog-site-nav site-nav" aria-label="Điều hướng chính">
+        <nav className="desktop-nav site-nav" aria-label="Điều hướng chính">
           {PRIMARY_LINKS.map((link) => (
             <Link
               key={link.href}
@@ -107,11 +122,8 @@ export async function SiteHeader({ active }: { active?: SiteSection }) {
               Đăng nhập
             </Link>
           )}
+          <MobileNavDrawer links={mobileLinks} signedIn={Boolean(user)} role={role} />
         </div>
-      </div>
-
-      <div className="mobile-search shell">
-        <SearchForm />
       </div>
     </header>
   )

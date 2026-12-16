@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BrandMark } from '@/components/ui/Icons'
 import { signOut } from '@/features/auth/actions'
 
@@ -73,6 +73,25 @@ export function AdminShell({
   const displayName = name.trim() || email
   const initial = displayName.charAt(0).toUpperCase()
   const [accountOpen, setAccountOpen] = useState(false)
+  const accountMenuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!accountOpen) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(event.target as Node)) {
+        setAccountOpen(false)
+      }
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setAccountOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [accountOpen])
 
   return (
     <div className="admin-shell">
@@ -87,7 +106,7 @@ export function AdminShell({
           </span>
         </Link>
 
-        <div className="admin-profile-wrap">
+        <div className="admin-profile-wrap" ref={accountMenuRef}>
           <button
             aria-expanded={accountOpen}
             className="admin-profile"

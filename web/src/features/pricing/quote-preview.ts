@@ -1,4 +1,4 @@
-'use server'
+import 'server-only'
 
 import { rentalQuotePreviewSchema } from './schema.ts'
 import { deliveryErrorMessage, discountErrorMessage } from './pricing.ts'
@@ -31,7 +31,11 @@ export interface RentalQuotePreviewResult {
   error?: string
 }
 
-/** Quotes the complete checkout basket using the same database function as booking creation. */
+/**
+ * Quotes the complete checkout basket using the same database function as booking creation.
+ * Gọi qua POST /api/booking/quote (không phải server action): giỏ thuê gọi lại mỗi khi đổi ngày,
+ * mã hoặc khu vực, và nhiều server action chồng nhau có thể làm kẹt action đặt đơn phía sau.
+ */
 export async function previewRentalQuote(input: unknown): Promise<RentalQuotePreviewResult> {
   const parsed = rentalQuotePreviewSchema.safeParse(input)
   if (!parsed.success) return { error: 'Giỏ thuê, ngày thuê hoặc cách nhận thiết bị không hợp lệ.' }

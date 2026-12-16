@@ -98,13 +98,28 @@ export async function listRentalOrders(
 
 export { STAFF_ORDER_PAGE_SIZE } from './pagination.ts'
 
+function sanitizeOrderSearch(value: string | undefined): string {
+  if (!value) return ''
+  // Bỏ các ký tự đặc biệt của cú pháp lọc PostgREST `.or(...)` và ký tự đại diện LIKE.
+  return value
+    .replace(/[,()*%\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80)
+}
+
 export async function listStaffRentalOrders(
   supabase: ServerDbClient,
-  options: { page: number; state?: OrderState },
+  options: { page: number; state?: OrderState; search?: string },
 ): Promise<{ orders: RentalOrderView[]; page: number; pageSize: number; totalCount: number }> {
   const page = Number.isSafeInteger(options.page) && options.page > 0 ? options.page : 1
+  const search = sanitizeOrderSearch(options.search)
+  const searchFilter = search
+    ? `code.ilike.%${search}%,customer_name.ilike.%${search}%,customer_phone.ilike.%${search}%`
+    : null
   let countQuery = supabase.from('orders').select('id', { count: 'exact', head: true })
   if (options.state) countQuery = countQuery.eq('state', options.state)
+  if (searchFilter) countQuery = countQuery.or(searchFilter)
   const { count, error: countError } = await countQuery
   if (countError) throw new Error('Không tải được danh sách đơn thuê. Vui lòng thử lại.')
   const totalCount = count ?? 0
@@ -116,6 +131,7 @@ export async function listStaffRentalOrders(
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
   if (options.state) query = query.eq('state', options.state)
+  if (searchFilter) query = query.or(searchFilter)
   const { data: rows, error } = await query.range(from, to)
   if (error) throw new Error('Không tải được danh sách đơn thuê. Vui lòng thử lại.')
   return {

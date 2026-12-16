@@ -3,41 +3,16 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
-import { multiBookingRequestSchema, rentalCalendarSchema } from './request-schema.ts'
+import { multiBookingRequestSchema } from './request-schema.ts'
 import { deliveryErrorMessage, discountErrorMessage } from '@/features/pricing/pricing.ts'
 import { getVerifiedAppRole, getVerifiedUser } from '@/lib/supabase/auth'
 import { createSupabaseServerClient, supabaseIsConfigured } from '@/lib/supabase/server'
-import { calendarDay } from './domain.ts'
 
 export interface BookingActionState {
   error?: string
   orderId?: string
   uncertain?: boolean
   requiresOrderCheck?: boolean
-}
-
-export async function getBookingCalendar(
-  input: unknown,
-): Promise<{ dates: string[]; error?: string }> {
-  const parsed = rentalCalendarSchema.safeParse(input)
-  if (!parsed.success) return { dates: [], error: 'Giỏ thuê hoặc ngày cần kiểm tra không hợp lệ.' }
-  if (!supabaseIsConfigured())
-    return { dates: [], error: 'Chưa có thiết bị thật để kiểm tra lịch thuê.' }
-  const start = parsed.data.start ?? vietnamToday()
-  const end = addDays(start, 62)
-  try {
-    const supabase = await createSupabaseServerClient()
-    const { data, error } = await supabase.rpc('booking_calendar', {
-      p_items: parsed.data.items,
-      p_from: start,
-      p_to: end,
-      p_start: parsed.data.start ?? null,
-    })
-    if (error) return { dates: [], error: 'Chưa kiểm tra được ngày trống. Vui lòng thử lại.' }
-    return { dates: (data ?? []).filter((row) => row.available).map((row) => row.rental_date) }
-  } catch {
-    return { dates: [], error: 'Chưa kiểm tra được ngày trống. Vui lòng thử lại.' }
-  }
 }
 
 export async function createRentalBooking(
@@ -182,19 +157,4 @@ function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {}
-}
-
-function vietnamToday(): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date())
-  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
-  return `${get('year')}-${get('month')}-${get('day')}`
-}
-
-function addDays(date: string, days: number): string {
-  return new Date((calendarDay(date) + days) * 86_400_000).toISOString().slice(0, 10)
 }

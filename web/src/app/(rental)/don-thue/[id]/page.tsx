@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { z } from 'zod'
 import { cancelOwnBooking } from '@/features/booking/actions'
+import { ConfirmSubmitButton } from '@/components/ui/ConfirmSubmitButton'
 import { getRentalOrder } from '@/features/orders/server-data'
 import { ORDER_STATE_LABELS } from '@/features/orders/state-labels'
 import { PaymentPanel } from '@/features/payments/payment-panel'
@@ -131,9 +132,11 @@ export default async function RentalOrderDetailPage({
       {order.state === 'pending' && (
         <form action={cancelOwnBooking} className="rental-cancel-form">
           <input type="hidden" name="orderId" value={order.id} />
-          <button className="secondary" type="submit">
-            Hủy yêu cầu thuê
-          </button>
+          <ConfirmSubmitButton
+            label="Hủy yêu cầu thuê"
+            confirmLabel="Xác nhận hủy đơn"
+            cancelLabel="Giữ lại"
+          />
         </form>
       )}
       <p className="rental-notice">

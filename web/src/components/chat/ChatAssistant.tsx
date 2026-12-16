@@ -17,8 +17,8 @@ const nextPath: Record<View, string> = {
   account: '/tai-khoan',
 }
 
-/** Khu quản trị dùng giao diện riêng nên không hiển thị trợ lý của khách hàng. */
-function isAdminArea(pathname: string | null) {
+/** Khu quản trị và khu đối tác dùng giao diện riêng nên không hiển thị trợ lý khách hàng. */
+function shouldHideCustomerChat(pathname: string | null) {
   if (!pathname) return false
   return (
     pathname === '/admin' ||
@@ -26,7 +26,9 @@ function isAdminArea(pathname: string | null) {
     pathname === '/quan-ly-don' ||
     pathname.startsWith('/quan-ly-don/') ||
     pathname === '/quan-ly-giay-to' ||
-    pathname.startsWith('/quan-ly-giay-to/')
+    pathname.startsWith('/quan-ly-giay-to/') ||
+    pathname === '/partner' ||
+    pathname.startsWith('/partner/')
   )
 }
 
@@ -40,7 +42,7 @@ export default function ChatAssistant({
   const [open, setOpen] = useState(false)
   const router = useRouter()
   const pathname = usePathname()
-  if (isAdminArea(pathname)) return null
+  if (shouldHideCustomerChat(pathname)) return null
   return (
     <>
       {!open && <ChatLauncher onOpen={() => setOpen(true)} />}

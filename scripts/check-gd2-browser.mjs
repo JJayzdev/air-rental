@@ -171,6 +171,7 @@ try {
 
   await page.goto(orderURL)
   await page.getByRole('button', { name: 'Hủy yêu cầu thuê' }).click()
+  await page.getByRole('button', { name: 'Xác nhận hủy đơn' }).click()
   await expect
     .poll(() => sql(`select state from public.orders where id='${orderId}'`))
     .toBe('cancelled')

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { releaseExpiredBookings, transitionBooking } from '@/features/booking/actions'
+import { ConfirmSubmitButton } from '@/components/ui/ConfirmSubmitButton'
 import {
   listAssignedUnitsForOrders,
   listStaffRentalOrders,
@@ -42,6 +43,7 @@ export default async function StaffOrdersPage({
     refund?: string
     page?: string
     state?: string
+    q?: string
   }>
 }) {
   const { user, role, supabase } = await getVerifiedAppRole()
@@ -51,7 +53,12 @@ export default async function StaffOrdersPage({
   const requestedPage = Number(params.page ?? '1')
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1
   const state = isOrderState(params.state) ? params.state : undefined
-  const orderPage = await listStaffRentalOrders(supabase, { page, state })
+  const search = typeof params.q === 'string' ? params.q.trim().slice(0, 80) : ''
+  const orderPage = await listStaffRentalOrders(supabase, {
+    page,
+    state,
+    search: search || undefined,
+  })
   const { orders } = orderPage
   const assignedUnits = await listAssignedUnitsForOrders(
     supabase,
@@ -66,19 +73,43 @@ export default async function StaffOrdersPage({
         <p className="eyebrow">Nhân viên</p>
         <h1>Quản lý đơn thuê</h1>
       </div>
-      <form className="rental-panel" method="get" aria-label="Lọc đơn thuê">
-        <label htmlFor="order-state-filter">Lọc theo trạng thái</label>
-        <select id="order-state-filter" name="state" defaultValue={state ?? ''}>
-          <option value="">Tất cả trạng thái</option>
-          {Object.entries(ORDER_STATE_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <button className="secondary" type="submit">
-          Lọc đơn
-        </button>
+      <form
+        className="rental-panel staff-order-filter-form"
+        method="get"
+        aria-label="Tìm và lọc đơn thuê"
+      >
+        <div className="staff-order-filter-field">
+          <label htmlFor="order-search-query">Tìm kiếm</label>
+          <input
+            id="order-search-query"
+            name="q"
+            type="search"
+            defaultValue={search}
+            maxLength={80}
+            placeholder="Mã đơn (AIR-…), tên khách hoặc SĐT"
+          />
+        </div>
+        <div className="staff-order-filter-field">
+          <label htmlFor="order-state-filter">Trạng thái</label>
+          <select id="order-state-filter" name="state" defaultValue={state ?? ''}>
+            <option value="">Tất cả trạng thái</option>
+            {Object.entries(ORDER_STATE_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="staff-order-filter-actions">
+          <button className="primary" type="submit">
+            Lọc đơn
+          </button>
+          {(state || search) && (
+            <Link className="secondary" href="/quan-ly-don">
+              Xoá lọc
+            </Link>
+          )}
+        </div>
       </form>
       {params.error && (
         <p className="rental-error" role="alert">
@@ -124,13 +155,15 @@ export default async function StaffOrdersPage({
         </p>
       )}
       <form action={releaseExpiredBookings} className="rental-expiry-action">
-        <button className="secondary" type="submit">
-          Giải phóng yêu cầu hết hạn
-        </button>
+        <ConfirmSubmitButton
+          label="Giải phóng yêu cầu hết hạn"
+          confirmLabel="Xác nhận giải phóng"
+          cancelLabel="Thôi"
+        />
       </form>
       {orderPage.totalCount === 0 ? (
         <p className="rental-panel">
-          {state ? 'Không có đơn ở trạng thái này.' : 'Chưa có đơn thuê.'}
+          {search || state ? 'Không tìm thấy đơn phù hợp với bộ lọc.' : 'Chưa có đơn thuê.'}
         </p>
       ) : (
         <div className="rental-order-list" data-testid="staff-orders">
@@ -203,9 +236,11 @@ export default async function StaffOrdersPage({
                       {PAYMENT_KIND_LABELS[pendingRefund.kind]} {money(pendingRefund.amountVnd)} cho
                       khách
                     </span>
-                    <button className="secondary" type="submit">
-                      Xác nhận đã hoàn tiền
-                    </button>
+                    <ConfirmSubmitButton
+                      label="Xác nhận đã hoàn tiền"
+                      confirmLabel="Xác nhận đã chuyển khoản"
+                      cancelLabel="Thôi"
+                    />
                   </form>
                 ) : null
               })()}
@@ -239,12 +274,17 @@ export default async function StaffOrdersPage({
                     <form action={transitionBooking} key={next}>
                       <input type="hidden" name="orderId" value={order.id} />
                       <input type="hidden" name="next" value={next} />
-                      <button
-                        className={next === 'cancelled' ? 'secondary' : 'primary'}
-                        type="submit"
-                      >
-                        {next === 'cancelled' ? 'Hủy đơn' : ORDER_STATE_LABELS[next]}
-                      </button>
+                      {next === 'cancelled' ? (
+                        <ConfirmSubmitButton
+                          label="Hủy đơn"
+                          confirmLabel="Xác nhận hủy"
+                          cancelLabel="Thôi"
+                        />
+                      ) : (
+                        <button className="primary" type="submit">
+                          {ORDER_STATE_LABELS[next]}
+                        </button>
+                      )}
                     </form>
                   ))}
               </div>
@@ -258,12 +298,12 @@ export default async function StaffOrdersPage({
             Trang {orderPage.page} / {pageCount} · {orderPage.totalCount} đơn
           </span>
           {orderPage.page > 1 && (
-            <Link href={ordersPageHref(orderPage.page - 1, state)} rel="prev">
+            <Link href={ordersPageHref(orderPage.page - 1, state, search)} rel="prev">
               Trang trước
             </Link>
           )}
           {orderPage.page < pageCount && (
-            <Link href={ordersPageHref(orderPage.page + 1, state)} rel="next">
+            <Link href={ordersPageHref(orderPage.page + 1, state, search)} rel="next">
               Trang sau
             </Link>
           )}
@@ -281,8 +321,9 @@ function isOrderState(value: string | undefined): value is OrderState {
   return Boolean(value && Object.hasOwn(ORDER_STATE_LABELS, value))
 }
 
-function ordersPageHref(page: number, state: OrderState | undefined) {
+function ordersPageHref(page: number, state: OrderState | undefined, search: string) {
   const query = new URLSearchParams({ page: String(page) })
   if (state) query.set('state', state)
+  if (search) query.set('q', search)
   return `/quan-ly-don?${query.toString()}`
 }

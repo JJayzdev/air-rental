@@ -5701,3 +5701,360 @@ footer {
 .catalog-gallery-thumb img {
   object-fit: cover;
 }
+
+/* Giỏ thuê: bộ tăng/giảm số lượng và nút xoá dòng */
+.rental-cart-line-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.rental-qty-field {
+  display: grid;
+  gap: 6px;
+}
+.rental-qty-field > span {
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 700;
+}
+.rental-qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+.rental-qty-stepper input {
+  width: 52px;
+  min-height: 40px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 0;
+  text-align: center;
+  font-weight: 700;
+}
+.rental-qty-btn {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: #f4f7fc;
+  color: var(--navy);
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rental-qty-btn:hover:not(:disabled) {
+  background: #e4edff;
+  color: var(--blue);
+}
+.rental-qty-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.rental-cart-remove {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid #f0cfd4;
+  border-radius: 10px;
+  background: #fff6f7;
+  color: #b42318;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rental-cart-remove:hover {
+  background: #fee4e7;
+}
+
+/* Xác nhận hai bước tại chỗ cho thao tác nhạy cảm */
+.confirm-submit-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.primary.is-danger {
+  background: #c62828;
+  border-color: #c62828;
+  color: #fff;
+}
+.primary.is-danger:hover:not(:disabled) {
+  background: #a31d1d;
+}
+
+/* Bộ lọc + tìm kiếm ở /quan-ly-don */
+.staff-order-filter-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.staff-order-filter-field {
+  flex: 1 1 220px;
+  display: grid;
+  gap: 6px;
+}
+.staff-order-filter-field label {
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 700;
+}
+.staff-order-filter-field input,
+.staff-order-filter-field select {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--navy);
+  font: inherit;
+}
+.staff-order-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Lịch chọn khoảng ngày thuê (features/cart/rental-date-calendar.tsx) */
+.rental-date-selects {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.rental-calendar-widget {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fafcff;
+}
+.rental-calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rental-calendar-head strong {
+  color: var(--navy);
+  font-size: 15px;
+}
+.rental-calendar-nav {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--navy);
+  font-size: 18px;
+  cursor: pointer;
+}
+.rental-calendar-nav:hover:not(:disabled) {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.rental-calendar-nav:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.rental-calendar-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.rental-calendar-weekdays,
+.rental-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.rental-calendar-weekdays span {
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 0;
+}
+.rental-calendar-day {
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rental-calendar-day:hover:not(:disabled) {
+  border-color: var(--blue);
+  background: #eef4ff;
+  color: var(--blue);
+}
+.rental-calendar-day.is-today {
+  border-color: #93b8ff;
+}
+.rental-calendar-day.is-in-range {
+  background: #dce9ff;
+  color: #0b3c9e;
+  border-radius: 6px;
+}
+.rental-calendar-day.is-start,
+.rental-calendar-day.is-end {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+  font-weight: 700;
+}
+.rental-calendar-day.is-unavailable {
+  background: transparent;
+  color: #b4bece;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+.rental-calendar-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.rental-calendar-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.rental-calendar-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.rental-calendar-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.rental-calendar-legend .is-sample-available {
+  background: #fff;
+  border: 1px solid var(--line);
+}
+.rental-calendar-legend .is-sample-selected {
+  background: var(--blue);
+}
+.rental-calendar-legend .is-sample-unavailable {
+  background: #e5eaf2;
+}
+.rental-calendar-clear {
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rental-calendar-clear:hover {
+  text-decoration: underline;
+}
+@media (max-width: 520px) {
+  .rental-date-selects {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Header gọn + menu drawer trên điện thoại (<= 900px) */
+.mobile-header-controls {
+  display: none;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 900px) {
+  .site-header {
+    height: auto;
+    min-height: 58px;
+  }
+  .site-header .site-header-inner {
+    height: 58px;
+    padding: 0;
+    flex-wrap: nowrap;
+  }
+  .site-header .desktop-nav,
+  .site-header .header-search-form {
+    display: none;
+  }
+  .mobile-header-controls {
+    display: inline-flex;
+  }
+  .mobile-search-popover {
+    position: fixed;
+    top: 58px;
+    left: 0;
+    right: 0;
+    z-index: 45;
+    padding: 10px 14px;
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 10px 24px #0b1b3a14;
+  }
+  .mobile-search-popover .header-search-form {
+    display: block;
+    width: 100%;
+  }
+  .mobile-search-popover .header-search {
+    width: 100%;
+    height: 44px;
+    margin: 0;
+  }
+  .mobile-search-popover input {
+    width: 100%;
+  }
+  .mobile-nav-drawer {
+    position: fixed;
+    top: 58px;
+    left: 0;
+    right: 0;
+    z-index: 45;
+    display: grid;
+    gap: 2px;
+    padding: 10px 14px 14px;
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 14px 32px #0b1b3a1a;
+  }
+  .mobile-nav-drawer a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 10px;
+    color: var(--navy);
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .mobile-nav-drawer a[aria-current='page'] {
+    background: #eef4ff;
+    color: var(--blue);
+  }
+  .mobile-nav-drawer .mobile-nav-login {
+    margin-top: 6px;
+    justify-content: center;
+    background: var(--blue);
+    color: #fff;
+    font-weight: 700;
+  }
+}
