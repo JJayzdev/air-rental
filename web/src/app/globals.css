@@ -821,6 +821,9 @@ button {
   padding: 10px 17px 17px;
   display: grid;
 }
+.card-actions:has(> :only-child) {
+  grid-template-columns: 1fr;
+}
 .card-actions button {
   padding: 10px 7px;
   font-size: 12px;
@@ -2526,6 +2529,11 @@ footer {
   z-index: auto;
   padding: 0;
   background: transparent;
+  align-items: start;
+}
+.catalog-detail .detail-actions > :nth-child(3) {
+  grid-column: 1 / -1;
+  justify-self: start;
 }
 .catalog-deposit {
   margin: -10px 0 22px;
@@ -2626,8 +2634,12 @@ footer {
     display: none;
   }
   .catalog-grid .card-actions a {
-    padding: 8px 5px;
-    font-size: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 9px 10px;
+    font-size: 13px;
   }
   .catalog-detail-image {
     min-height: 270px;
