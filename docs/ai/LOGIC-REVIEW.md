@@ -66,24 +66,24 @@ Cách sửa — migration `supabase/migrations/202611080001_cancellation_refunds
 Chưa mô hình hoá phí huỷ: hệ thống tạo khoản hoàn toàn bộ, nhân viên điều chỉnh ngoài hệ thống nếu
 chính sách có phí.
 
-### B3. Hoàn cọc đủ dù khách chưa trả tiền thuê — **Trung bình (chính sách)**
+### B3. Hoàn cọc đủ dù khách chưa trả tiền thuê — **Trung bình — ĐÃ SỬA (chưa áp lên production)**
 
-Trigger `create_deposit_refund_on_completion` hoàn `least(cọc, tổng đã trả)`. Nếu khách chỉ trả cọc
-(`deposit_paid`) rồi đơn hoàn thành, hệ thống tạo khoản hoàn toàn bộ cọc trong khi tiền thuê chưa
-thu. Cần quyết định: hoàn `max(0, đã trả − total)` hay chặn `→ completed` khi chưa `paid`.
+Migration `supabase/migrations/202611080003_payment_lifecycle_hardening.sql`:
+`create_deposit_refund_on_completion` chỉ hoàn `least(deposit_vnd, greatest(v_paid - total_vnd, 0))`
+— phần dư sau khi đã khấu trừ tiền thuê, tối đa bằng tiền cọc. Test: `supabase/tests/payment_lifecycle_hardening.test.sql`.
 
-### B4. Webhook SePay có thể bị retry vô hạn — **Thấp**
+### B4. Webhook SePay có thể bị retry vô hạn — **Thấp — ĐÃ SỬA (chưa áp lên production)**
 
-`apply_sepay_payment` `raise` khi số tiền > 10^12 hoặc `external_id` > 120 ký tự; route trả 500 →
-SePay gửi lại mãi. Nên trả về `{status: 'ignored'}` thay vì raise cho các lỗi dữ liệu.
+Migration `supabase/migrations/202611080003_payment_lifecycle_hardening.sql`:
+`apply_sepay_payment` trả `{status: 'ignored'}` cho `length(external_id) > 120` hoặc `amount > 10^12`
+thay vì raise exception.
 
-### B5. Đơn đã trả cọc vẫn hết hạn sau 30 phút nếu nhân viên chưa xác nhận — **Trung bình (chính sách)**
+### B5. Đơn đã trả cọc vẫn hết hạn sau 30 phút nếu nhân viên chưa xác nhận — **Trung bình — ĐÃ SỬA (chưa áp lên production)**
 
-`expires_at` cố định 30 phút từ lúc tạo; thanh toán không gia hạn và không tự xác nhận đơn. Khách
-đặt buổi tối, chuyển cọc ngay, nhưng nhân viên chưa bấm "Xác nhận" trong 30 phút → đơn hết hạn,
-máy được giải phóng cho người khác. Sau B2 tiền sẽ được ghi nhận để hoàn, nhưng khách vẫn mất lịch.
-Đề xuất (cần quyết định): khi `apply_sepay_payment` đưa đơn `pending` còn hạn lên `deposit_paid`,
-gia hạn `expires_at` (ví dụ tới cuối ngày làm việc kế tiếp) hoặc tự chuyển `confirmed`.
+Migration `supabase/migrations/202611080003_payment_lifecycle_hardening.sql`:
+Khi `apply_sepay_payment` đưa đơn `pending` còn hạn lên `deposit_paid` hoặc `paid`, tự gia hạn
+`expires_at = greatest(expires_at, now() + interval '24 hours')`. Khách vẫn tự huỷ được khi `pending`,
+đồng thời nhân viên có đủ thời gian xác nhận đơn ngoài giờ làm việc.
 
 ### B6. Mở bảo trì được cho máy đang ở nhà khách khi đơn quá hạn — **Thấp — ĐÃ SỬA (lần 4)**
 
@@ -255,8 +255,14 @@ Các mục đánh dấu ✅ ở danh sách đề xuất của mục J:
   bản Vite ở gốc có file riêng).
 - **Định dạng tiền:** 7 chỗ `toLocaleString('vi-VN') + " ₫"` chuyển sang `money()`.
 
-Còn lại: 3 (header điện thoại gọn hơn), 4 (lịch chọn ngày), 9 (gỡ `/demo`, cần bạn quyết định),
-10 (a11y tự động trong CI).
+Còn lại: 9 (gỡ `/demo`, cần bạn quyết định), 10 (a11y tự động trong CI).
+
+## L. Cải thiện luồng và frontend đã làm (16/12/2026)
+
+- **Giỏ thuê (`rental-cart-panel.tsx`):** thêm nút `−`/`+` (khoá theo tổng giỏ 20 máy) và nút `Xoá` từng dòng; thay chọn ngày đơn thuần bằng lịch chọn khoảng ngày (`rental-date-calendar.tsx`) làm mờ ngày hết máy và đồng bộ hai chiều với `<select>`.
+- **Xác nhận thao tác nhạy cảm (`ConfirmSubmitButton.tsx`):** xác nhận 2 bước tại chỗ cho `Hủy yêu cầu thuê`, `Hủy đơn`, `Xác nhận đã hoàn tiền`, `Giải phóng yêu cầu hết hạn`.
+- **Điều hướng & vận hành:** dropdown tài khoản (`AccountMenu`, `AdminShell`, `PartnerShell`) tự đóng khi click ngoài/`Esc`; ẩn `ChatAssistant` ở `/partner`; thêm tìm kiếm mã đơn/tên/SĐT ở `/quan-ly-don`; bộ lọc `/san-pham` tự áp dụng khi đổi danh mục/sắp xếp (`catalog-filter-form.tsx`); header điện thoại gọn còn 1 hàng 58px kèm popover tìm kiếm và menu drawer (`mobile-nav-drawer.tsx`).
+- **Thanh toán DB (`202611080003_payment_lifecycle_hardening.sql`):** xử lý B3, B4, B5 kèm 8 test pgTAP.
 
 ## D. Phần đã kiểm tra và thấy đúng
 

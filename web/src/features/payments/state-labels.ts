@@ -10,8 +10,9 @@ export const PAYMENT_STATE_LABELS: Record<OrderPaymentState, string> = {
 
 export const PAYMENT_STATE_HINTS: Record<OrderPaymentState, string> = {
   unpaid:
-    'Bạn có thể chuyển khoản trước theo hướng dẫn bên dưới hoặc thanh toán khi nhận máy. Chuyển khoản không tự xác nhận đơn; nếu đơn bị huỷ hoặc hết hạn, cửa hàng hoàn lại số đã chuyển.',
-  deposit_paid: 'Đã nhận tiền cọc. Phần tiền thuê còn lại thanh toán khi nhận máy.',
+    'Bạn có thể chuyển khoản trước theo hướng dẫn bên dưới hoặc thanh toán khi nhận máy. Khi nhận đủ cọc trong thời hạn giữ máy, thời gian giữ máy sẽ được gia hạn thêm 24 giờ để cửa hàng xác nhận; nếu đơn bị huỷ hoặc hết hạn, cửa hàng hoàn lại số đã chuyển.',
+  deposit_paid:
+    'Đã nhận tiền cọc (đơn chờ xác nhận được tự gia hạn giữ máy thêm 24 giờ). Phần tiền thuê còn lại thanh toán khi nhận máy.',
   paid: 'Đã nhận đủ tiền cọc và tiền thuê.',
   refund_pending:
     'Cửa hàng đang hoàn tiền cho bạn: tiền cọc khi đơn hoàn thành, hoặc toàn bộ số đã chuyển nếu đơn bị huỷ hay hết hạn.',

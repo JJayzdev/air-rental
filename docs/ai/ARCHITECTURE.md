@@ -99,8 +99,9 @@ components/ui, views/, app-shell.tsx, client-app.tsx, data/products.ts   → pro
 | `202611020010_academic_correctness`          | `preview_booking_quote` (anon được gọi), trigger chặn đổi trạng thái máy khi còn đơn/bảo trì                                                                                                          |
 | `202611030001_partners` … `202611060004`     | bảng `partners`, `products.partner_id`, role `partner`, siết RLS đối tác, cột hồ sơ đối tác                                                                                                           |
 | `202611070001_discount_usage_from_orders`    | giới hạn lượt mã giảm giá tính theo đơn còn sống, **`quote_booking` (bản hiện tại)**, `discount_code_usage` cho admin                                                                                 |
-| `202611080001_cancellation_refunds`          | hoàn tiền khi đơn đã nhận tiền bị huỷ/hết hạn; **`apply_sepay_payment`, `complete_deposit_refund`, `admin_dashboard` (bản hiện tại)**                                                                 |
+| `202611080001_cancellation_refunds`          | hoàn tiền khi đơn đã nhận tiền bị huỷ/hết hạn; **`complete_deposit_refund`, `admin_dashboard` (bản hiện tại)**                                                                                       |
 | `202611080002_audit_actor_and_custody_guard` | expire ghi "Hệ thống" trong nhật ký; **`open_unit_maintenance`, `record_order_state_change` (bản hiện tại)**                                                                                          |
+| `202611080003_payment_lifecycle_hardening`   | gia hạn giữ máy +24h khi `deposit_paid`/`paid` (B5), hoàn cọc chỉ phần dư sau tiền thuê (B3), trả `ignored` thay 500 cho reference/số tiền vượt ngưỡng (B4); **`apply_sepay_payment`, `create_deposit_refund_on_completion` (bản hiện tại)** |
 
 > Hàm bị `create or replace`/`drop` + tạo lại ở migration sau: **bản có hiệu lực là bản ở migration
 > mới nhất**. Ví dụ `create_multi_product_booking` thật nằm ở `_pricing.sql`, `quote_booking` ở `_discount_usage_from_orders.sql`, `apply_sepay_payment` ở `_cancellation_refunds.sql`.
