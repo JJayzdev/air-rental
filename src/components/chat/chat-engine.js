@@ -1,6 +1,4 @@
-// Trợ lý A.I.R phiên bản rule-based.
-// Mọi "trí tuệ" của bot nằm ở đây, tách khỏi phần giao diện để sau này
-// thay bằng API/LLM mà không phải sửa ChatWidget.
+// Trợ lý A.I.R phiên bản rule-based (lọc động + gắn đường dẫn thuê từng máy).
 
 import { money } from '../../lib/format.js'
 
@@ -13,19 +11,106 @@ export const SUGGESTIONS = [
   'Kiểm tra đơn thuê',
 ]
 
-/**
- * Sinh câu trả lời cho một tin nhắn.
- * @param {string} text
- * @param {{ products: object[], orders: object[] }} context
- * @returns {{ text: string, products?: object[], action?: { label: string, view: string } }}
- */
+const INTENT_RULES = [
+  { key: 'laptop', words: ['laptop', 'macbook', 'dell', 'thinkpad', 'asus', 'hp', 'lenovo'] },
+  { key: 'study', words: ['học tập', 'sinh viên', 'văn phòng', 'gọn nhẹ', 'pin lâu'] },
+  { key: 'design', words: ['đồ hoạ', 'đồ họa', 'render', 'edit', 'video', 'thiết kế'] },
+  { key: 'camera', words: ['máy ảnh', 'camera', 'lens', 'quay phim', 'vlog'] },
+  { key: 'audio', words: ['mic', 'micro', 'âm thanh', 'loa', 'tai nghe'] },
+]
+
+export const buildRentalUrl = (product) => {
+  if (!product) return '#products'
+  if (product.rentalUrl) return product.rentalUrl
+  const key = product.slug || product.id || product.code
+  return key ? `#products/${encodeURIComponent(key)}?rent=1` : '#products'
+}
+
+const filterProductsByQuery = (text, products = []) => {
+  const t = text.toLowerCase()
+  const matchedKeys = INTENT_RULES
+    .filter((rule) => rule.words.some((w) => t.includes(w)))
+    .map((rule) => rule.key)
+
+  const tokens = t
+    .split(/[\s,?.!:/-]+/)
+    .filter((token) => token.length >= 2)
+
+  const filtered = products.filter((p) => {
+    const haystack = [
+      p.name,
+      p.category,
+      p.brand,
+      p.description,
+      Array.isArray(p.tags) ? p.tags.join(' ') : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+
+    const byToken = tokens.some((token) => haystack.includes(token))
+    const byIntent = matchedKeys.some((key) => {
+      if (key === 'laptop') return /laptop|macbook|dell|thinkpad|asus|hp|lenovo/.test(haystack)
+      if (key === 'camera') return /camera|máy ảnh|sony|canon|fujifilm/.test(haystack)
+      if (key === 'audio') return /mic|audio|âm thanh|rode|shure/.test(haystack)
+      if (key === 'study') return /laptop|macbook|dell|văn phòng|học/.test(haystack)
+      return false
+    })
+
+    if (matchedKeys.includes('laptop') && !/laptop|macbook|dell|thinkpad|asus|hp|lenovo/.test(haystack)) {
+      return false
+    }
+
+    return byToken || byIntent
+  })
+
+  if (filtered.length === 0 && matchedKeys.includes('study')) {
+    return products.filter((p) => p.name === 'MacBook Air M3' || p.name === 'Dell XPS 13')
+  }
+
+  return filtered
+}
+
 export const buildReply = (text, { products = [], orders = [] }) => {
   const t = text.toLowerCase()
+  const isSearch =
+    /(laptop|máy ảnh|camera|mic|thiết bị|tìm|gợi ý|đề xuất|học tập|sinh viên|đồ hoạ|đồ họa|văn phòng|quay phim|macbook|dell)/.test(
+      t,
+    )
 
-  if (/(laptop|học tập|sinh viên|đồ hoạ|đồ họa|văn phòng)/.test(t)) {
+  if (isSearch) {
+    const matched = filterProductsByQuery(t, products).map((p) => ({
+      ...p,
+      rentalUrl: buildRentalUrl(p),
+    }))
+
+    if (matched.length > 0) {
+      const top = matched[0]
+      const lines = matched.map((p) => {
+        const priceText = p.price != null ? ` (${money(p.price)}/ngày)` : ''
+        return `• ${p.name}${priceText} → ${p.rentalUrl}`
+      })
+
+      return {
+        text: `Mình lọc được ${matched.length} thiết bị phù hợp. Bấm vào máy hoặc đường dẫn để tới phần thuê:\n${lines.join('\n')}`,
+        products: matched,
+        links: matched.map((p) => ({
+          id: p.id,
+          name: p.name,
+          url: p.rentalUrl,
+        })),
+        action: {
+          label: `Thuê ngay ${top.name}`,
+          view: 'products',
+          productId: top.id,
+          url: top.rentalUrl,
+        },
+      }
+    }
+
     return {
-      text: 'Cho học tập, mình đề xuất MacBook Air M3 vì pin lâu và Dell XPS 13 vì gọn nhẹ. Bạn có thể xem chi tiết ngay:',
-      products: products.filter((p) => p.name === 'MacBook Air M3' || p.name === 'Dell XPS 13'),
+      text: 'Mình chưa lọc được thiết bị khớp đúng yêu cầu. Bạn có thể mở danh sách để chọn thuê:',
+      action: { label: 'Xem danh sách thiết bị', view: 'products' },
     }
   }
 
