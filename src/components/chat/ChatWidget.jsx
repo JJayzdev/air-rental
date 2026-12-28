@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Mascot from '../ui/Mascot.jsx'
 import { Close, Send } from '../ui/Icons.jsx'
 import { money, nowTime } from '../../lib/format.js'
-import { GREETING, SUGGESTIONS, buildReply } from './chat-engine.js'
+import { GREETING, SUGGESTIONS, buildReply, buildRentalUrl } from './chat-engine.js'
 
 let seq = 0
 const nextId = () => {
@@ -27,6 +27,16 @@ export default function ChatWidget({
   const bodyRef = useRef(null)
   const lastSeed = useRef(null)
 
+  const openProductRental = (product) => {
+    if (!product) return
+    if (product.id != null && typeof onProduct === 'function') {
+      onProduct(product.id)
+    } else if (typeof onNavigate === 'function') {
+      onNavigate('products')
+    }
+    onClose()
+  }
+
   const send = (raw) => {
     const text = String(raw || '').trim()
     if (!text) return
@@ -42,7 +52,6 @@ export default function ChatWidget({
     }, 700)
   }
 
-  // Mở chat từ footer/CTA với câu hỏi gợi ý sẵn
   useEffect(() => {
     if (open && seed && seed.id !== lastSeed.current) {
       lastSeed.current = seed.id
@@ -78,24 +87,42 @@ export default function ChatWidget({
             <div className={`message-row ${message.role}`} key={message.id}>
               {message.role === 'bot' && <Mascot small />}
               <div>
-                <div className="bubble">
+                <div className="bubble" style={{ whiteSpace: 'pre-line' }}>
                   {message.text}
-                  {message.products && (
+
+                  {Array.isArray(message.products) && message.products.length > 0 && (
                     <div className="mini-products">
                       {message.products.map((product) => (
                         <button
                           key={product.id}
-                          onClick={() => {
-                            onProduct(product.id)
-                            onClose()
-                          }}
+                          onClick={() => openProductRental(product)}
                         >
                           <img alt={product.name} src={product.image} />
                           <span>
                             {product.name}
                             <small>{money(product.price)}/ngày</small>
+                            <small>Thuê ngay →</small>
                           </span>
                         </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {Array.isArray(message.links) && message.links.length > 0 && (
+                    <div className="chat-links">
+                      {message.links.map((item) => (
+                        <a
+                          key={item.id ?? item.url}
+                          href={item.url || buildRentalUrl(item)}
+                          onClick={(e) => {
+                            if (item.id != null && typeof onProduct === 'function') {
+                              e.preventDefault()
+                              openProductRental(item)
+                            }
+                          }}
+                        >
+                          Đi tới phần thuê {item.name}
+                        </a>
                       ))}
                     </div>
                   )}
@@ -105,7 +132,11 @@ export default function ChatWidget({
                   <button
                     className="chat-action"
                     onClick={() => {
-                      onNavigate(message.action.view)
+                      if (message.action.productId != null && typeof onProduct === 'function') {
+                        onProduct(message.action.productId)
+                      } else if (typeof onNavigate === 'function') {
+                        onNavigate(message.action.view)
+                      }
                       onClose()
                     }}
                   >
