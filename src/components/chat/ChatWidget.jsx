@@ -52,6 +52,7 @@ export default function ChatWidget({
     }, 700)
   }
 
+  // Mở chat từ footer/CTA với câu hỏi gợi ý sẵn
   useEffect(() => {
     if (open && seed && seed.id !== lastSeed.current) {
       lastSeed.current = seed.id
