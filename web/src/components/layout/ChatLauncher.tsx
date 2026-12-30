@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import Mascot from '../ui/Mascot'
 
@@ -18,6 +18,28 @@ export default function ChatLauncher({ onOpen }: ChatLauncherProps) {
     originTop: number
     moved: boolean
   } | null>(null)
+  const suppressClickRef = useRef(false)
+
+  useEffect(() => {
+    const keepInViewport = () => {
+      setPos((current) => {
+        if (!current) return current
+        const button = document.querySelector<HTMLButtonElement>('.assistant-fab')
+        const width = button?.offsetWidth || 60
+        const height = button?.offsetHeight || 60
+        return {
+          left: Math.min(Math.max(8, current.left), Math.max(8, window.innerWidth - width - 8)),
+          top: Math.min(Math.max(8, current.top), Math.max(8, window.innerHeight - height - 8)),
+        }
+      })
+    }
+    window.addEventListener('resize', keepInViewport)
+    window.addEventListener('orientationchange', keepInViewport)
+    return () => {
+      window.removeEventListener('resize', keepInViewport)
+      window.removeEventListener('orientationchange', keepInViewport)
+    }
+  }, [])
 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
@@ -47,9 +69,11 @@ export default function ChatLauncher({ onOpen }: ChatLauncherProps) {
     setPos({ left, top })
   }
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (event: PointerEvent<HTMLButtonElement>) => {
     const moved = dragRef.current?.moved ?? false
     dragRef.current = null
+    suppressClickRef.current = true
+    event.currentTarget.releasePointerCapture(event.pointerId)
     if (!moved) onOpen()
   }
 
@@ -62,6 +86,11 @@ export default function ChatLauncher({ onOpen }: ChatLauncherProps) {
       onPointerUp={handlePointerUp}
       onClick={(event) => {
         event.preventDefault()
+        if (event.detail === 0) {
+          onOpen()
+          return
+        }
+        suppressClickRef.current = false
       }}
       style={
         pos

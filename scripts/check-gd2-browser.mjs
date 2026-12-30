@@ -56,12 +56,14 @@ async function prepareCart() {
   await page.goto(`${baseURL}/gio-thue`)
   for (const name of names) await expect(page.getByText(name, { exact: true })).toBeVisible()
   await expect(page.getByTestId('rental-start')).toBeEnabled()
-  await page.getByTestId('rental-start').selectOption(today)
+  await page.getByTestId('rental-start').click()
+  await page.locator(`[data-testid="rental-date-calendar"] [data-date="${today}"]`).click()
   await expect(page.getByTestId('rental-end')).toBeEnabled()
-  await page.getByTestId('rental-end').selectOption(today)
+  await page.getByTestId('rental-end').click()
+  await page.locator(`[data-testid="rental-date-calendar"] [data-date="${today}"]`).click()
   await page.reload()
-  await expect(page.getByTestId('rental-start')).toHaveValue(today)
-  await expect(page.getByTestId('rental-end')).toHaveValue(today)
+  await expect(page.getByTestId('rental-start')).toHaveAttribute('data-date', today)
+  await expect(page.getByTestId('rental-end')).toHaveAttribute('data-date', today)
   await expect(page.getByRole('link', { name: 'Tiếp tục đặt thuê' })).toHaveAttribute(
     'aria-disabled',
     'false',

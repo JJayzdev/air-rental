@@ -46,7 +46,7 @@ export const multiBookingRequestSchema = z
           .string()
           .trim()
           .regex(/^(0|\+84)(3|5|7|8|9)[0-9]{8}$/),
-        address: z.string().trim().min(5).max(500),
+        address: z.string().trim().max(500).default(''),
       })
       .strict(),
   })
@@ -54,6 +54,13 @@ export const multiBookingRequestSchema = z
   .superRefine((value, context) => {
     if (value.items.reduce((sum, item) => sum + item.quantity, 0) > 20) {
       context.addIssue({ code: 'custom', path: ['items'], message: 'Cart exceeds 20 units' })
+    }
+    if (value.fulfillment === 'delivery' && value.customer.address.length < 5) {
+      context.addIssue({
+        code: 'custom',
+        path: ['customer', 'address'],
+        message: 'Delivery requires an address',
+      })
     }
     if (value.fulfillment === 'delivery' && !value.deliveryZoneId) {
       context.addIssue({

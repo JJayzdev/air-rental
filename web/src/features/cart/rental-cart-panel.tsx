@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useActionState, useEffect, useMemo, useState, useTransition } from 'react'
+import { useActionState, useEffect, useMemo, useState } from 'react'
 import type { CatalogProduct } from '@/features/products/catalog-data'
 import { createRentalBooking, type BookingActionState } from '@/features/booking/actions'
 import type { RentalQuotePreview } from '@/features/pricing/quote-preview'
@@ -17,6 +17,8 @@ import {
 } from '@/features/booking/idempotency-key.ts'
 import { money } from '@/lib/format'
 import { RentalDateCalendar } from './rental-date-calendar'
+import './checkout.css'
+import { RentalProgress } from './rental-progress'
 import {
   EMPTY_RENTAL_CART,
   readRentalCartFromStorage,
@@ -44,6 +46,7 @@ export function RentalCartPanel({
   deliveryZones = [],
   contactPrefill = { name: '', phone: '', address: '' },
   savedAddresses = [],
+  userId,
 }: {
   products: CatalogProduct[]
   checkout?: boolean
@@ -51,6 +54,7 @@ export function RentalCartPanel({
   contactPrefill?: { name: string; phone: string; address: string }
   /** Sổ địa chỉ của khách; địa chỉ mặc định đứng đầu. */
   savedAddresses?: SavedAddressOption[]
+  userId?: string
 }) {
   const router = useRouter()
   const [cart, setCart] = useState<RentalCart>(EMPTY_RENTAL_CART)
@@ -59,10 +63,18 @@ export function RentalCartPanel({
   const [endDates, setEndDates] = useState<string[]>([])
   const [calendarItemsKey, setCalendarItemsKey] = useState('')
   const [endCalendarKey, setEndCalendarKey] = useState('')
-  const [calendarError, setCalendarError] = useState('')
+  const [startCalendarError, setStartCalendarError] = useState<{
+    key: string
+    message: string
+  } | null>(null)
+  const [endCalendarError, setEndCalendarError] = useState<{ key: string; message: string } | null>(
+    null,
+  )
+  const [startRetry, setStartRetry] = useState(0)
+  const [endRetry, setEndRetry] = useState(0)
+  const [quoteRetry, setQuoteRetry] = useState(0)
   const [storageError, setStorageError] = useState('')
   const [acknowledgedNewAttempt, setAcknowledgedNewAttempt] = useState(false)
-  const [pendingCalendar, startTransition] = useTransition()
   const [idempotencyKey, setIdempotencyKey] = useState('')
   const [attemptStorageReady, setAttemptStorageReady] = useState(false)
   const [actionState, action, submitting] = useActionState(createRentalBooking, INITIAL_ACTION)
@@ -75,8 +87,87 @@ export function RentalCartPanel({
   // lần gửi action, nên khi đặt thất bại (ví dụ máy vừa hết lịch) khách mất hết nội dung đã sửa.
   const [contactName, setContactName] = useState(contactPrefill.name)
   const [contactPhone, setContactPhone] = useState(contactPrefill.phone)
-  const [contactAddress, setContactAddress] = useState(contactPrefill.address)
+  const [deliveryAddress, setDeliveryAddress] = useState(contactPrefill.address)
+  const [pickupNote, setPickupNote] = useState('')
   const [selectedAddressId, setSelectedAddressId] = useState(savedAddresses[0]?.id ?? '')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [dateSelection, setDateSelection] = useState<'start' | 'end'>('start')
+  const [dateFocusRequest, setDateFocusRequest] = useState(0)
+  const [draftReady, setDraftReady] = useState(!checkout || !userId)
+
+  const draftKey = userId ? `air-checkout-draft-v1:${userId}` : ''
+
+  useEffect(() => {
+    if (!checkout || !draftKey) return
+    let active = true
+    Promise.resolve().then(() => {
+      if (!active) return
+      try {
+        const raw = sessionStorage.getItem(draftKey)
+        if (raw) {
+          const draft = JSON.parse(raw) as Partial<{
+            name: string
+            phone: string
+            deliveryAddress: string
+            pickupNote: string
+            selectedAddressId: string
+            fulfillment: 'pickup' | 'delivery'
+            deliveryZoneId: string
+            discountCode: string
+          }>
+          if (typeof draft.name === 'string') setContactName(draft.name)
+          if (typeof draft.phone === 'string') setContactPhone(draft.phone)
+          if (typeof draft.deliveryAddress === 'string') setDeliveryAddress(draft.deliveryAddress)
+          if (typeof draft.pickupNote === 'string') setPickupNote(draft.pickupNote)
+          if (typeof draft.selectedAddressId === 'string')
+            setSelectedAddressId(draft.selectedAddressId)
+          if (draft.fulfillment === 'pickup' || draft.fulfillment === 'delivery')
+            setFulfillment(draft.fulfillment)
+          if (typeof draft.deliveryZoneId === 'string') setDeliveryZoneId(draft.deliveryZoneId)
+          if (typeof draft.discountCode === 'string') setDiscountCode(draft.discountCode)
+        }
+      } catch {
+        /* A damaged draft never blocks the current checkout. */
+      }
+      setDraftReady(true)
+    })
+    return () => {
+      active = false
+    }
+  }, [checkout, draftKey])
+
+  useEffect(() => {
+    if (!checkout || !draftKey || !draftReady) return
+    try {
+      sessionStorage.setItem(
+        draftKey,
+        JSON.stringify({
+          name: contactName,
+          phone: contactPhone,
+          deliveryAddress,
+          pickupNote,
+          selectedAddressId,
+          fulfillment,
+          deliveryZoneId,
+          discountCode,
+        }),
+      )
+    } catch {
+      /* Checkout remains usable if browser storage is unavailable. */
+    }
+  }, [
+    checkout,
+    draftKey,
+    draftReady,
+    contactName,
+    contactPhone,
+    deliveryAddress,
+    pickupNote,
+    selectedAddressId,
+    fulfillment,
+    deliveryZoneId,
+    discountCode,
+  ])
 
   useEffect(() => {
     let active = true
@@ -147,6 +238,19 @@ export function RentalCartPanel({
   const unknownItemCount = cart.items.length - validItems.length
   const totalCartQuantity = cart.items.reduce((sum, item) => sum + item.quantity, 0)
   const itemFingerprint = JSON.stringify(validItems)
+  const startRequestKey = `${itemFingerprint}:${startRetry}`
+  const endRequestKey = `${itemFingerprint}:${cart.start ?? ''}:${endRetry}`
+  const activeStartCalendarError =
+    startCalendarError?.key === startRequestKey ? startCalendarError.message : ''
+  const activeEndCalendarError =
+    endCalendarError?.key === endRequestKey ? endCalendarError.message : ''
+  const startCalendarEligible = hydrated && validItems.length > 0
+  const endCalendarEligible = startCalendarEligible && Boolean(cart.start)
+  const pendingStartCalendar =
+    startCalendarEligible && calendarItemsKey !== startRequestKey && !activeStartCalendarError
+  const pendingEndCalendar =
+    endCalendarEligible && endCalendarKey !== endRequestKey && !activeEndCalendarError
+  const pendingCalendar = pendingStartCalendar || pendingEndCalendar
   const selectedZone = deliveryZones.find((zone) => zone.id === deliveryZoneId) ?? null
   const code = discountCode.trim().toUpperCase()
   const quoteInput = {
@@ -222,47 +326,68 @@ export function RentalCartPanel({
     }
     // The key captures all amount-affecting values, including normalized code and zone.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, pricingFingerprint])
+  }, [hydrated, pricingFingerprint, quoteRetry])
 
   useEffect(() => {
-    if (!hydrated || validItems.length === 0) return
+    if (!startCalendarEligible) return
     const controller = new AbortController()
-    startTransition(async () => {
-      const result = await fetchBookingCalendar({ items: validItems }, controller.signal).catch(
-        () => null,
-      )
-      if (!result || controller.signal.aborted) return
-      setStartDates(result.dates)
-      setCalendarItemsKey(itemFingerprint)
-      setCalendarError(result.error ?? '')
-      if (cart.start && result.dates.length && !result.dates.includes(cart.start)) {
-        setCart((current) => setRentalDates(current))
-      }
-    })
+    void fetchBookingCalendar({ items: validItems }, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return
+        const dates = result.error ? [] : result.dates
+        setStartDates(dates)
+        setCalendarItemsKey(startRequestKey)
+        setStartCalendarError(result.error ? { key: startRequestKey, message: result.error } : null)
+        setCart((current) =>
+          current.start && dates.length && !dates.includes(current.start)
+            ? setRentalDates(current)
+            : current,
+        )
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return
+        setStartDates([])
+        setCalendarItemsKey(startRequestKey)
+        setStartCalendarError({
+          key: startRequestKey,
+          message: 'Chưa tải được lịch nhận. Vui lòng thử lại.',
+        })
+      })
     return () => controller.abort()
-    // The date list is recalculated whenever products or quantities change.
+    // startRequestKey captures item identity and retry generation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, itemFingerprint])
+  }, [startCalendarEligible, startRequestKey])
 
   useEffect(() => {
-    if (!hydrated || !cart.start || validItems.length === 0) return
+    if (!endCalendarEligible || !cart.start) return
+    const start = cart.start
     const controller = new AbortController()
-    startTransition(async () => {
-      const result = await fetchBookingCalendar(
-        { items: validItems, start: cart.start },
-        controller.signal,
-      ).catch(() => null)
-      if (!result || controller.signal.aborted) return
-      setEndDates(result.dates)
-      setEndCalendarKey(`${itemFingerprint}:${cart.start}`)
-      setCalendarError(result.error ?? '')
-      if (cart.end && result.dates.length && !result.dates.includes(cart.end)) {
-        setCart((current) => setRentalDates(current, current.start))
-      }
-    })
+    void fetchBookingCalendar({ items: validItems, start }, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return
+        const dates = result.error ? [] : result.dates
+        setEndDates(dates)
+        setEndCalendarKey(endRequestKey)
+        setEndCalendarError(result.error ? { key: endRequestKey, message: result.error } : null)
+        setCart((current) =>
+          current.end && dates.length && !dates.includes(current.end)
+            ? setRentalDates(current, current.start)
+            : current,
+        )
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return
+        setEndDates([])
+        setEndCalendarKey(endRequestKey)
+        setEndCalendarError({
+          key: endRequestKey,
+          message: 'Chưa tải được lịch trả. Vui lòng thử lại.',
+        })
+      })
     return () => controller.abort()
+    // endRequestKey captures item identity, start date, and retry generations.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, itemFingerprint, cart.start])
+  }, [endCalendarEligible, endRequestKey])
 
   useEffect(() => {
     if (actionState.orderId) {
@@ -272,6 +397,13 @@ export function RentalCartPanel({
       } catch {
         /* Still open the saved order. */
       }
+      if (draftKey) {
+        try {
+          sessionStorage.removeItem(draftKey)
+        } catch {
+          /* Still open the saved order. */
+        }
+      }
       try {
         clearBookingKey(sessionStorage)
       } catch {
@@ -279,7 +411,7 @@ export function RentalCartPanel({
       }
       router.push(`/don-thue/${actionState.orderId}`)
     }
-  }, [actionState.orderId, router])
+  }, [actionState.orderId, router, draftKey])
 
   function rotateIdempotencyKey() {
     try {
@@ -299,14 +431,20 @@ export function RentalCartPanel({
 
   const hasAllProducts =
     hydrated && cart.items.length > 0 && unknownItemCount === 0 && validItems.length > 0
-  const currentStartDates = calendarItemsKey === itemFingerprint ? startDates : []
-  const currentEndDates = endCalendarKey === `${itemFingerprint}:${cart.start}` ? endDates : []
+  const currentStartDates = calendarItemsKey === startRequestKey ? startDates : []
+  const currentEndDates = endCalendarKey === endRequestKey ? endDates : []
+  const selectedDatesReady =
+    Boolean(cart.start && currentStartDates.includes(cart.start)) &&
+    Boolean(cart.end && currentEndDates.includes(cart.end)) &&
+    !pendingCalendar &&
+    !activeStartCalendarError &&
+    !activeEndCalendarError
   const canContinue =
     hasAllProducts &&
+    selectedDatesReady &&
     attemptStorageReady &&
     !storageError &&
     (fulfillment === 'pickup' || Boolean(deliveryZoneId)) &&
-    Boolean(cart.start && cart.end && currentEndDates.includes(cart.end)) &&
     Boolean(activeQuote) &&
     !pendingQuote
 
@@ -329,6 +467,7 @@ export function RentalCartPanel({
 
   return (
     <div className="rental-cart-layout" data-testid="rental-cart-panel">
+      {!checkout && <RentalProgress step={selectedDatesReady ? 3 : 2} />}
       {storageError && (
         <p className="rental-error" role="alert">
           {storageError}
@@ -428,74 +567,76 @@ export function RentalCartPanel({
         </p>
         {/* [SỬA] Thay 2 thẻ <select> xổ dọc dài bằng 2 nút cuộn thẳng xuống lịch vuông */}
         <div className="rental-date-selects">
-          <label htmlFor="rental-start">
+          <div>
             Ngày nhận
             <button
               id="rental-start"
               type="button"
-              disabled={!hasAllProducts || pendingCalendar}
-              onClick={() =>
-                document
-                  .querySelector('[data-testid="rental-date-calendar"]')
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-              }
-              data-testid="rental-start"
-              style={{
-                width: '100%',
-                textAlign: 'left',
-                padding: '10px 12px',
-                borderRadius: '10px',
-                border: '1px solid #d0d7e2',
-                background: '#fff',
-                fontWeight: 500,
-                cursor: 'pointer',
+              disabled={!hasAllProducts || pendingStartCalendar}
+              className="rental-date-trigger"
+              aria-label="Chọn ngày nhận"
+              aria-pressed={dateSelection === 'start'}
+              onClick={() => {
+                setDateSelection('start')
+                setDateFocusRequest((request) => request + 1)
               }}
+              data-testid="rental-start"
+              data-date={cart.start}
             >
               {cart.start ? formatDate(cart.start) : 'Chọn trên lịch bên dưới'}
             </button>
-          </label>
-          <label htmlFor="rental-end">
+          </div>
+          <div>
             Ngày trả
             <button
               id="rental-end"
               type="button"
-              disabled={!cart.start || pendingCalendar}
-              onClick={() =>
-                document
-                  .querySelector('[data-testid="rental-date-calendar"]')
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-              }
-              data-testid="rental-end"
-              style={{
-                width: '100%',
-                textAlign: 'left',
-                padding: '10px 12px',
-                borderRadius: '10px',
-                border: '1px solid #d0d7e2',
-                background: '#fff',
-                fontWeight: 500,
-                cursor: 'pointer',
+              disabled={!cart.start || pendingEndCalendar}
+              className="rental-date-trigger"
+              aria-label="Chọn ngày trả"
+              aria-pressed={dateSelection === 'end'}
+              onClick={() => {
+                setDateSelection('end')
+                setDateFocusRequest((request) => request + 1)
               }}
+              data-testid="rental-end"
+              data-date={cart.end}
             >
               {cart.end ? formatDate(cart.end) : 'Chọn trên lịch bên dưới'}
             </button>
-          </label>
+          </div>
         </div>
         <RentalDateCalendar
           startDate={cart.start}
           endDate={cart.end}
           availableStartDates={currentStartDates}
           availableEndDates={currentEndDates}
+          selection={dateSelection}
+          focusRequest={dateFocusRequest}
           disabled={!hasAllProducts}
           loading={pendingCalendar}
-          onChange={(start, end) => updateCart((current) => setRentalDates(current, start, end))}
+          onChange={(start, end) => {
+            updateCart((current) => setRentalDates(current, start, end))
+            if (start && !end) setDateSelection('end')
+          }}
         />
-        {calendarError && (
-          <p className="rental-error" role="status">
-            {calendarError}
-          </p>
+        {activeStartCalendarError && (
+          <div className="rental-retry-message" role="status">
+            <p className="rental-error">{activeStartCalendarError}</p>
+            <button type="button" className="secondary" onClick={() => setStartRetry((n) => n + 1)}>
+              Thử tải lịch nhận lại
+            </button>
+          </div>
         )}
-        {pendingCalendar && <p role="status">Đang kiểm tra ngày trống…</p>}
+        {activeEndCalendarError && (
+          <div className="rental-retry-message" role="status">
+            <p className="rental-error">{activeEndCalendarError}</p>
+            <button type="button" className="secondary" onClick={() => setEndRetry((n) => n + 1)}>
+              Thử tải lịch trả lại
+            </button>
+          </div>
+        )}
+        {pendingCalendar && <p role="status">Đang kiểm tra lịch trống.</p>}
         {cart.start && cart.end && (
           <p>
             {rentalDays({ start: cart.start, end: cart.end })} ngày thuê, tính cả ngày nhận và ngày
@@ -537,16 +678,57 @@ export function RentalCartPanel({
         )}
         {pendingQuote && <p role="status">Đang tính lại báo giá…</p>}
         {activeQuoteError && (
-          <p className="rental-error" role="alert">
-            {activeQuoteError}
-          </p>
+          <div className="rental-retry-message" role="alert">
+            <p className="rental-error">{activeQuoteError}</p>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                setQuoteError(null)
+                setQuoteRetry((n) => n + 1)
+              }}
+            >
+              Tính báo giá lại
+            </button>
+          </div>
         )}
       </section>
 
       {checkout ? (
         <section className="rental-panel rental-checkout-panel">
+          <aside className="checkout-sticky-summary" aria-live="polite">
+            <div>
+              <span>Tổng tiền thuê dự kiến</span>
+              <strong>
+                {activeQuote ? money(estimatedTotal) : pendingQuote ? 'Đang tính…' : '—'}
+              </strong>
+            </div>
+            <div className="checkout-deposit">
+              <span>Tiền cọc hoàn lại (dự kiến)</span>
+              <strong>{activeQuote ? money(estimatedDeposit) : '—'}</strong>
+            </div>
+          </aside>
           <h2>Thông tin người thuê</h2>
-          <form className="rental-form" action={action} data-testid="rental-checkout-form">
+          <form
+            className="rental-form"
+            action={action}
+            data-testid="rental-checkout-form"
+            onSubmit={(event) => {
+              const errors: Record<string, string> = {}
+              if (contactName.trim().length < 2)
+                errors.name = 'Vui lòng nhập họ tên (ít nhất 2 ký tự).'
+              if (!/^(0|\+84)(3|5|7|8|9)[0-9]{8}$/.test(contactPhone.trim()))
+                errors.phone = 'Vui lòng nhập số điện thoại hợp lệ.'
+              if (fulfillment === 'delivery' && deliveryAddress.trim().length < 5)
+                errors.address = 'Vui lòng nhập địa chỉ giao hàng (ít nhất 5 ký tự).'
+              if (fulfillment === 'delivery' && !deliveryZoneId)
+                errors.zone = 'Vui lòng chọn khu vực giao hàng.'
+              if (!canContinue)
+                errors.availability = 'Hãy chờ xác nhận lịch trống và báo giá trước khi gửi.'
+              setFieldErrors(errors)
+              if (Object.keys(errors).length > 0) event.preventDefault()
+            }}
+          >
             <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
             <input
               type="hidden"
@@ -576,7 +758,7 @@ export function RentalCartPanel({
                     if (!chosen) return
                     setContactName(chosen.name)
                     setContactPhone(chosen.phone)
-                    setContactAddress(chosen.address)
+                    setDeliveryAddress(chosen.address)
                   }}
                   data-testid="rental-saved-address"
                 >
@@ -597,22 +779,31 @@ export function RentalCartPanel({
               id="rental-name"
               name="customerName"
               autoComplete="name"
-              required
-              minLength={2}
               maxLength={120}
+              aria-invalid={Boolean(fieldErrors.name)}
               value={contactName}
               onChange={(event) => setContactName(event.target.value)}
             />
+            {fieldErrors.name && (
+              <small className="field-error" role="alert">
+                {fieldErrors.name}
+              </small>
+            )}
             <label htmlFor="rental-phone">Số điện thoại</label>
             <input
               id="rental-phone"
               name="customerPhone"
               type="tel"
               autoComplete="tel"
-              required
+              aria-invalid={Boolean(fieldErrors.phone)}
               value={contactPhone}
               onChange={(event) => setContactPhone(event.target.value)}
             />
+            {fieldErrors.phone && (
+              <small className="field-error" role="alert">
+                {fieldErrors.phone}
+              </small>
+            )}
             <label htmlFor="rental-fulfillment">Nhận thiết bị</label>
             <select
               id="rental-fulfillment"
@@ -632,7 +823,7 @@ export function RentalCartPanel({
                   id="rental-zone"
                   value={deliveryZoneId}
                   onChange={(event) => setDeliveryZoneId(event.target.value)}
-                  required
+                  aria-invalid={Boolean(fieldErrors.zone)}
                   data-testid="rental-zone"
                 >
                   <option value="">Chọn khu vực giao hàng</option>
@@ -645,6 +836,11 @@ export function RentalCartPanel({
                     </option>
                   ))}
                 </select>
+                {fieldErrors.zone && (
+                  <small className="field-error" role="alert">
+                    {fieldErrors.zone}
+                  </small>
+                )}
                 {selectedZone && (
                   <small>
                     Phí giao {activeQuote ? money(estimatedDeliveryFee) : 'đang chờ báo giá'}
@@ -687,17 +883,31 @@ export function RentalCartPanel({
               </p>
             )}
             <label htmlFor="rental-address">
-              {fulfillment === 'delivery' ? 'Địa chỉ giao hàng' : 'Ghi chú nhận máy'}
+              {fulfillment === 'delivery'
+                ? 'Địa chỉ giao hàng'
+                : 'Ghi chú nhận máy (không bắt buộc)'}
             </label>
             <textarea
               id="rental-address"
               name="customerAddress"
-              required
-              minLength={5}
               maxLength={500}
-              value={contactAddress}
-              onChange={(event) => setContactAddress(event.target.value)}
+              aria-invalid={Boolean(fieldErrors.address)}
+              value={fulfillment === 'delivery' ? deliveryAddress : pickupNote}
+              onChange={(event) => {
+                if (fulfillment === 'delivery') setDeliveryAddress(event.target.value)
+                else setPickupNote(event.target.value)
+              }}
             />
+            {fieldErrors.address && (
+              <small className="field-error" role="alert">
+                {fieldErrors.address}
+              </small>
+            )}
+            {fieldErrors.availability && (
+              <p className="rental-error" role="alert">
+                {fieldErrors.availability}
+              </p>
+            )}
             <button
               className="primary"
               type="submit"
@@ -705,6 +915,7 @@ export function RentalCartPanel({
                 !canContinue ||
                 !idempotencyKey ||
                 !attemptStorageReady ||
+                !draftReady ||
                 storageError !== '' ||
                 submitting
               }

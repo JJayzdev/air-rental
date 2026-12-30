@@ -1,3 +1,4 @@
+import { catalogDateErrors } from './catalog-dates.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
@@ -219,4 +220,21 @@ test('one invalid backend row is skipped instead of breaking the whole catalog',
   } finally {
     console.warn = originalWarn
   }
+})
+
+test('catalog dates accept same-day rentals and 63 inclusive days', () => {
+  const today = '2027-01-01'
+  assert.deepEqual(catalogDateErrors(today, today, true, today), {})
+  assert.deepEqual(catalogDateErrors(today, '2027-03-04', true, today), {})
+  assert.ok(catalogDateErrors(today, '2027-03-05', true, today).end)
+  assert.ok(catalogDateErrors('2027-03-05', '2027-03-05', true, today).start)
+})
+test('catalog dates reject missing, reversed, past and impossible dates', () => {
+  const today = '2027-01-01'
+  assert.deepEqual(catalogDateErrors('', '', false, today), {})
+  assert.ok(catalogDateErrors('', '', true, today).start)
+  assert.ok(catalogDateErrors(today, '', false, today).end)
+  assert.ok(catalogDateErrors('2027-01-02', today, true, today).end)
+  assert.ok(catalogDateErrors('2026-12-31', today, true, today).start)
+  assert.ok(catalogDateErrors(today, '2027-02-29', true, today).end)
 })

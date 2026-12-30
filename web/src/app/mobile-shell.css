@@ -1,0 +1,232 @@
+.mobile-tabs {
+  display: none;
+}
+
+@media screen and (max-width: 760px) {
+  body:has(.mobile-tabs) {
+    --tab-inset: calc(64px + env(safe-area-inset-bottom));
+    padding-bottom: var(--tab-inset);
+  }
+  html:has(.mobile-tabs) {
+    scroll-padding-block: 68px calc(86px + env(safe-area-inset-bottom));
+  }
+  .mobile-tabs {
+    position: fixed;
+    z-index: 35;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: var(--tab-inset);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--line);
+    background: #fff;
+    box-shadow: 0 -6px 22px #08265c0d;
+  }
+  .mobile-tabs a {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .mobile-tabs a[aria-current] {
+    color: var(--blue);
+    font-weight: 800;
+  }
+  .mobile-tabs svg {
+    width: 22px;
+    height: 22px;
+  }
+  body:has(.mobile-tabs) .assistant-fab .notification,
+  body:has(.mobile-tabs) .assistant-fab .tooltip,
+  body:has(.mobile-book-bar) .mobile-tabs,
+  .site-header-actions > a[href='/tai-khoan'] {
+    display: none;
+  }
+  body:has(.mobile-book-bar) {
+    padding-bottom: 0;
+  }
+  body:has(.mobile-book-bar) .assistant-fab {
+    bottom: calc(90px + env(safe-area-inset-bottom));
+    width: 46px;
+    height: 46px;
+    right: 12px;
+  }
+  .site-header .cart-icon {
+    display: none;
+  }
+  body:has(.mobile-book-bar) .site-header .cart-icon {
+    display: inline-flex;
+  }
+  .site-header .account-dropdown {
+    right: -88px;
+    max-width: calc(100vw - 32px);
+    overflow-wrap: anywhere;
+  }
+  .mobile-book-bar {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+  .mobile-book-bar .rental-add-control > button {
+    font-size: 14px;
+    padding-inline: 12px;
+  }
+  .mobile-book-bar .rental-add-control > :is([role='alert'], [role='status']) {
+    display: block;
+    position: absolute;
+    bottom: 100%;
+    inset-inline: 0;
+    padding: 10px 14px;
+    background: #fff0f0;
+    color: #8d2929;
+  }
+  .mobile-nav-drawer {
+    max-height: calc(100dvh - 130px);
+    overflow-y: auto;
+  }
+  .site-header-actions .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+  .site-header .cart-icon span {
+    top: 0;
+    right: 0;
+  }
+  .rental-breadcrumb,
+  .catalog-breadcrumb {
+    flex-wrap: wrap;
+  }
+  .rental-cart-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .rental-panel,
+  .rental-form,
+  .rental-cart-lines,
+  .rental-cart-line {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .rental-cart-line {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .rental-cart-line-controls {
+    justify-content: space-between;
+  }
+  .rental-qty-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .rental-cart-remove {
+    min-height: 44px;
+  }
+  .rental-cart-next .primary,
+  .rental-checkout-panel button.primary {
+    width: 100%;
+    justify-content: center;
+  }
+  .rental-estimate dd,
+  .rental-order-totals dd {
+    text-align: right;
+  }
+  .rental-page :is(input, select, textarea),
+  .mobile-search-popover input,
+  .catalog-page .catalog-filters :is(input, select) {
+    font-size: 16px;
+    min-width: 0;
+  }
+  .rental-date-selects {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mobile-tab-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+  .mobile-tab-label {
+    font-size: 10px;
+  }
+  .mobile-tab-icon > [role='img'] {
+    position: absolute;
+    top: -7px;
+    right: -11px;
+    display: grid;
+    min-width: 17px;
+    height: 17px;
+    place-items: center;
+    padding: 0 4px;
+    border: 2px solid white;
+    border-radius: 999px;
+    background: #e45a47;
+    color: white;
+    font-size: 9px;
+    line-height: 1;
+  }
+  body:has(.mobile-tabs):not(:has(.mobile-book-bar)) .assistant-fab {
+    position: fixed;
+    top: 8px;
+    bottom: auto;
+    left: max(110px, calc((100vw - 680px) / 2 + 110px));
+    right: auto;
+    width: 42px;
+    height: 42px;
+    padding: 3px;
+    border-width: 2px;
+    animation: none;
+    box-shadow: 0 2px 8px #08265c22;
+  }
+  body:has(.store-home) .mobile-header-controls > button:first-child {
+    display: none;
+  }
+  body:has(.mobile-search-popover) .assistant-fab,
+  body:has(.mobile-nav-drawer) .assistant-fab {
+    position: fixed;
+    z-index: 60;
+    top: auto;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    left: auto;
+  }
+}
+
+@media screen and (max-width: 900px) and (orientation: landscape) and (max-height: 560px) {
+  .assistant-fab {
+    display: grid;
+    z-index: 60;
+    width: 42px;
+    height: 42px;
+  }
+}
+
+@media screen and (max-width: 760px) {
+  .site-footer,
+  .site-footer-inner {
+    min-width: 0;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+  .site-footer a {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media screen and (max-width: 380px) {
+  .mobile-book-bar {
+    padding-inline: 10px;
+  }
+  .mobile-book-bar b {
+    font-size: 15px;
+  }
+  .mobile-book-bar .rental-add-control > button {
+    font-size: 13px;
+    padding-inline: 9px;
+    white-space: normal;
+    max-width: 44vw;
+  }
+}

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { RentalCartPanel } from '@/features/cart/rental-cart-panel'
+import { RentalProgress } from '@/features/cart/rental-progress'
 import { requireVerifiedUser } from '@/lib/supabase/auth'
 import { getCatalog } from '@/features/products/catalog-server'
 import { listActiveDeliveryZones } from '@/features/pricing/server-data'
@@ -57,6 +58,7 @@ export default async function CheckoutPage() {
         <p className="eyebrow">Đơn thuê</p>
         <h1>Thông tin nhận thiết bị</h1>
       </div>
+      <RentalProgress step={3} />
       <p className="rental-notice">
         Yêu cầu thuê sẽ giữ thiết bị trong 30 phút để A.I.R xác nhận tồn kho và liên hệ với bạn.
       </p>
@@ -75,6 +77,7 @@ export default async function CheckoutPage() {
           address: savedAddress?.address ?? '',
         }}
         savedAddresses={savedAddresses}
+        userId={user.id}
       />
     </main>
   )

@@ -1,5 +1,6 @@
 'use client'
 
+import { DeviceSearch } from '@/features/products/device-search'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
@@ -111,19 +112,11 @@ export function MobileNavDrawer({ links, signedIn, role }: MobileNavDrawerProps)
 
       {searchOpen && (
         <div className="mobile-search-popover">
-          <form action="/san-pham" method="get" role="search" className="header-search-form">
-            <label className="header-search">
-              <Search />
-              <input
-                ref={searchInputRef}
-                type="search"
-                name="q"
-                placeholder="Bạn muốn thuê thiết bị nào?"
-                aria-label="Tìm thiết bị"
-                maxLength={80}
-              />
-            </label>
-          </form>
+          <DeviceSearch
+            className="header-search-form"
+            inputRef={searchInputRef}
+            onSelect={() => setSearchOpenPath(null)}
+          />
         </div>
       )}
 

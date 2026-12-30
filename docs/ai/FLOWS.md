@@ -38,6 +38,10 @@ Sau mọi thay đổi sản phẩm phải `revalidateTag('catalog')`.
 
 ## 3. Giỏ thuê → báo giá → đặt đơn (luồng cốt lõi)
 
+Danh mục nhận `start`, `end`, `available=1` theo ngày Việt Nam. Ngày nhận trong 63 ngày kể từ hôm nay, thời gian thuê tối đa 63 ngày tính cả hai đầu. Khi kiểm tra lịch, bỏ qua máy mẫu. Trang chi tiết kiểm tra lại lịch và lấy báo giá cho một máy. Thêm thiết bị với lịch hợp lệ sẽ áp dụng lịch cho cả giỏ, sau đó giỏ kiểm tra lại toàn bộ số lượng.
+
+Áp dụng migration `202612290001_optional_pickup_note.sql` trước khi phát hành giao diện cho phép bỏ trống ghi chú nhận tại cửa hàng. Giao tận nơi vẫn cần địa chỉ ít nhất 5 ký tự. Chạy `supabase/tests/optional_pickup_note.test.sql` trên cơ sở dữ liệu thử nghiệm.
+
 ```text
 Trang sản phẩm: AddRentalButton → localStorage 'air-uuid-rental-cart-v1' {items[productId,quantity], start, end}
 /gio-thue  RentalCartPanel

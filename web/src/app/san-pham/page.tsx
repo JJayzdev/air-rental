@@ -1,17 +1,17 @@
+import { money } from '@/lib/format'
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import Image from 'next/image'
-import { FavoriteToggle } from '@/features/favorites/favorite-toggle'
 import { CatalogFilterForm } from '@/features/products/catalog-filter-form'
+import { CatalogResults } from '@/features/products/catalog-results'
 import { readViewerFavorites } from '@/features/favorites/server-data'
 import { getCatalog } from '@/features/products/catalog-server'
 import {
   CATALOG_CATEGORIES,
+  searchText,
   filterCatalogProducts,
   parseCatalogFilters,
   type CatalogSearchParams,
 } from '@/features/products/catalog-data'
-import { money } from '@/lib/format'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,12 +31,45 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-function catalogHref(filters: { category: string; sort: string; query: string }) {
+function param(value: string | string[] | undefined) {
+  return (Array.isArray(value) ? value[0] : value) ?? ''
+}
+
+function amount(value: string) {
+  return /^\d{1,10}$/.test(value) ? value : ''
+}
+
+const KNOWN_BRANDS = [
+  'Apple',
+  'Samsung',
+  'Google',
+  'Dell',
+  'Lenovo',
+  'ASUS',
+  'Sony',
+  'Canon',
+  'Fujifilm',
+  'GoPro',
+  'DJI',
+  'reMarkable',
+]
+
+function brandOf(product: { name: string; specifications: Record<string, string> }): string {
+  const explicit = Object.entries(product.specifications).find(([key]) =>
+    /^(brand|thuong.?hieu|manufacturer)$/i.test(searchText(key).replace(/[ _-]/g, '')),
+  )?.[1]
+  if (explicit?.trim()) return explicit.trim()
+  if (/^(macbook|iphone|ipad|airpods|imac)\b/i.test(product.name)) return 'Apple'
+  if (/^thinkpad\b/i.test(product.name)) return 'Lenovo'
+  return (
+    KNOWN_BRANDS.find((brand) => searchText(product.name).split(' ').includes(searchText(brand))) ??
+    ''
+  )
+}
+
+function catalogHref(filters: Record<string, string>) {
   const params = new URLSearchParams()
-  if (filters.category !== 'all') params.set('danh-muc', filters.category)
-  if (filters.sort !== 'popular')
-    params.set('sap-xep', filters.sort === 'price-asc' ? 'gia-tang' : 'gia-giam')
-  if (filters.query) params.set('q', filters.query)
+  for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value)
   const query = params.toString()
   return query ? `/san-pham?${query}` : '/san-pham'
 }
@@ -48,13 +81,60 @@ export default async function CatalogPage({
 }) {
   const params = await searchParams
   const filters = parseCatalogFilters(params)
+  const brand = param(params.brand).slice(0, 50)
+  const priceMin = amount(param(params['price-min']))
+  const priceMax = amount(param(params['price-max']))
+  const depositMin = amount(param(params['deposit-min']))
+  const depositMax = amount(param(params['deposit-max']))
+  const start = param(params.start)
+  const end = param(params.end)
+  const availableOnly = param(params.available) === '1'
   const [catalog, viewer] = await Promise.all([getCatalog(), readViewerFavorites()])
-  const products = filterCatalogProducts(catalog.products, filters)
+  const products = filterCatalogProducts(catalog.products, filters).filter((product) => {
+    return (
+      (!brand || brandOf(product) === brand) &&
+      (!priceMin || product.pricePerDayVnd >= Number(priceMin)) &&
+      (!priceMax || product.pricePerDayVnd <= Number(priceMax)) &&
+      (!depositMin || product.depositVnd >= Number(depositMin)) &&
+      (!depositMax || product.depositVnd <= Number(depositMax))
+    )
+  })
   const hasSamples = products.some((product) => product.isSample)
-  const pageHref = catalogHref(filters)
+  const brands = [...new Set(catalog.products.map(brandOf))].filter(Boolean).sort()
+  const activeValues = {
+    'danh-muc': filters.category === 'all' ? '' : filters.category,
+    'sap-xep':
+      filters.sort === 'popular' ? '' : filters.sort === 'price-asc' ? 'gia-tang' : 'gia-giam',
+    q: filters.query,
+    brand,
+    'price-min': priceMin,
+    'price-max': priceMax,
+    'deposit-min': depositMin,
+    'deposit-max': depositMax,
+    start,
+    end,
+    available: availableOnly ? '1' : '',
+  }
+  const pageHref = catalogHref(activeValues)
+  const activeCount = [
+    filters.category !== 'all',
+    filters.query,
+    brand,
+    priceMin || priceMax,
+    depositMin || depositMax,
+    start || end,
+    filters.sort !== 'popular',
+    availableOnly,
+  ].filter(Boolean).length
+  const range = (min: string, max: string) =>
+    min && max
+      ? money(Number(min)) + ' – ' + money(Number(max))
+      : min
+        ? 'từ ' + money(Number(min))
+        : 'đến ' + money(Number(max))
 
   return (
-    <main>
+    <main className="catalog-page">
       <section className="section shell page-section">
         <nav className="catalog-breadcrumb" aria-label="Breadcrumb">
           <Link href="/">Trang chủ</Link>
@@ -65,7 +145,6 @@ export default async function CatalogPage({
           <div>
             <span className="eyebrow">Danh mục thiết bị</span>
             <h1>Thuê thiết bị công nghệ</h1>
-            <p>{products.length} thiết bị phù hợp với lựa chọn của bạn</p>
           </div>
         </div>
 
@@ -101,18 +180,78 @@ export default async function CatalogPage({
         )}
 
         <CatalogFilterForm
-          key={`${filters.category}:${filters.sort}:${filters.query}`}
+          key={pageHref}
           query={filters.query}
           category={filters.category}
           sort={filters.sort}
+          brand={brand}
+          priceMin={priceMin}
+          priceMax={priceMax}
+          depositMin={depositMin}
+          depositMax={depositMax}
+          start={start}
+          end={end}
+          availableOnly={availableOnly}
+          brands={brands}
+          activeCount={activeCount}
+          options={catalog.products.map((p) => ({
+            brand: brandOf(p),
+            price: p.pricePerDayVnd,
+            deposit: p.depositVnd,
+            category: p.categorySlug,
+            search: searchText(
+              [p.name, p.categoryName, ...Object.values(p.specifications)].join(' '),
+            ),
+            sample: p.isSample,
+          }))}
         />
+        {activeCount > 0 && (
+          <div className="catalog-active-filters" aria-label="Bộ lọc đang áp dụng">
+            <span>Đang lọc</span>
+            {filters.category !== 'all' && (
+              <Link href={catalogHref({ ...activeValues, 'danh-muc': '' })}>
+                {CATALOG_CATEGORIES.find((item) => item.slug === filters.category)?.name} ×
+              </Link>
+            )}
+            {filters.query && (
+              <Link href={catalogHref({ ...activeValues, q: '' })}>{filters.query} ×</Link>
+            )}
+            {brand && <Link href={catalogHref({ ...activeValues, brand: '' })}>{brand} ×</Link>}
+            {(priceMin || priceMax) && (
+              <Link href={catalogHref({ ...activeValues, 'price-min': '', 'price-max': '' })}>
+                Giá {range(priceMin, priceMax)} ×
+              </Link>
+            )}
+            {(depositMin || depositMax) && (
+              <Link href={catalogHref({ ...activeValues, 'deposit-min': '', 'deposit-max': '' })}>
+                Cọc {range(depositMin, depositMax)} ×
+              </Link>
+            )}
+            {(start || end) && (
+              <Link href={catalogHref({ ...activeValues, start: '', end: '', available: '' })}>
+                {start.split('-').reverse().join('/')} – {end.split('-').reverse().join('/')} ×
+              </Link>
+            )}
+            {filters.sort !== 'popular' && (
+              <Link href={catalogHref({ ...activeValues, 'sap-xep': '' })}>
+                {filters.sort === 'price-asc' ? 'Giá tăng dần' : 'Giá giảm dần'} ×
+              </Link>
+            )}
+            {availableOnly && (
+              <Link href={catalogHref({ ...activeValues, available: '' })}>Còn lịch ×</Link>
+            )}
+          </div>
+        )}
 
         <div className="catalog-category-links" aria-label="Danh mục sản phẩm">
           {CATALOG_CATEGORIES.map((category) => (
             <Link
               key={category.slug}
               className={filters.category === category.slug ? 'active' : ''}
-              href={catalogHref({ ...filters, category: category.slug })}
+              href={catalogHref({
+                ...activeValues,
+                'danh-muc': category.slug === 'all' ? '' : category.slug,
+              })}
               aria-current={filters.category === category.slug ? 'page' : undefined}
             >
               {category.name}
@@ -120,90 +259,15 @@ export default async function CatalogPage({
           ))}
         </div>
 
-        {products.length ? (
-          <div className="product-grid catalog-grid">
-            {products.map((product) => (
-              <article className="product-card" key={product.id}>
-                <Link
-                  className="catalog-product-image"
-                  href={`/san-pham/${encodeURIComponent(product.slug)}`}
-                >
-                  <Image
-                    src={product.imageUrls[0]}
-                    alt={product.imageAlt || product.name}
-                    fill
-                    sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 33vw"
-                  />
-                  <span className={product.isSample ? 'catalog-sample-badge' : 'available'}>
-                    {product.isSample ? 'Tham khảo' : 'Có sẵn'}
-                  </span>
-                </Link>
-                {product.imageCredit && (
-                  <p className="catalog-image-credit catalog-image-credit-card">
-                    Ảnh © {product.imageCredit.author} ·{' '}
-                    <a
-                      href={product.imageCredit.licenseUrl}
-                      target="_blank"
-                      rel="license noreferrer"
-                    >
-                      {product.imageCredit.license}
-                    </a>{' '}
-                    ·{' '}
-                    <a href={product.imageCredit.sourceUrl} target="_blank" rel="noreferrer">
-                      Nguồn
-                    </a>{' '}
-                    · Ảnh hiển thị có thể được tối ưu kích thước/định dạng
-                  </p>
-                )}
-                <div className="product-content">
-                  <span className="product-category">{product.categoryName}</span>
-                  <h2 className="catalog-card-heading">
-                    <Link href={`/san-pham/${encodeURIComponent(product.slug)}`}>
-                      {product.name}
-                    </Link>
-                  </h2>
-                  <p>
-                    {Object.entries(product.specifications)
-                      .slice(0, 3)
-                      .map(([key, value]) => `${key.replaceAll('_', ' ')} ${value}`)
-                      .join(' · ')}
-                  </p>
-                  <div className="product-price">
-                    <strong>{money(product.pricePerDayVnd)}</strong>
-                    <span>/ ngày</span>
-                  </div>
-                </div>
-                <div className="card-actions">
-                  <Link className="primary" href={`/san-pham/${encodeURIComponent(product.slug)}`}>
-                    Chi tiết
-                  </Link>
-                  <FavoriteToggle
-                    productId={product.id}
-                    next={pageHref}
-                    signedIn={viewer.signedIn}
-                    favorited={viewer.productIds.has(product.id)}
-                    compact
-                  />
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className="empty">
-            <div aria-hidden="true" style={{ fontSize: 30 }}>
-              ⌕
-            </div>
-            <h2>Không tìm thấy thiết bị</h2>
-            <p>
-              {filters.query
-                ? `Không có kết quả cho “${filters.query}”. Thử từ khóa khác nhé.`
-                : 'Danh mục này hiện chưa có thiết bị.'}
-            </p>
-            <Link className="primary" href="/san-pham">
-              Xem tất cả thiết bị
-            </Link>
-          </div>
-        )}
+        <CatalogResults
+          products={products}
+          signedIn={viewer.signedIn}
+          favoriteIds={[...viewer.productIds]}
+          favoriteNext={pageHref}
+          startDate={start}
+          endDate={end}
+          availableOnly={availableOnly}
+        />
 
         <p className="catalog-footer-note">
           Cần tư vấn chọn máy? Xem <Link href="/huong-dan">hướng dẫn thuê</Link> hoặc mở chat để

@@ -8,6 +8,7 @@ import {
   PAYMENT_STATUS_LABELS,
 } from './state-labels'
 import { transferMemo, type BankTransferInfo } from './sepay'
+import { RentalProgress } from '@/features/cart/rental-progress'
 
 interface PaymentPanelProps {
   order: RentalOrderView
@@ -35,6 +36,10 @@ export function PaymentPanel({ order, bank, paymentsEnabled }: PaymentPanelProps
 
   return (
     <section className="rental-panel rental-payment-panel" data-testid="order-payment">
+      <RentalProgress
+        step={4}
+        complete={order.paymentState === 'paid' || order.paymentState === 'refunded'}
+      />
       <header>
         <h2>Thanh toán</h2>
         <span className={`rental-payment-badge is-${order.paymentState}`}>

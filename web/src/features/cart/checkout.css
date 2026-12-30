@@ -1,0 +1,174 @@
+.rental-checkout-progress {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 18px 0 24px;
+  padding: 0;
+  list-style: none;
+}
+.rental-checkout-progress li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  color: #7b8995;
+}
+.rental-checkout-progress li > span {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid #d8e1e8;
+  border-radius: 50%;
+  background: white;
+  font-size: 12px;
+  font-weight: 700;
+}
+.rental-checkout-progress li small {
+  font-size: 12px;
+  line-height: 1.2;
+}
+.rental-checkout-progress li.is-complete,
+.rental-checkout-progress li.is-active {
+  color: #0d747b;
+}
+.rental-checkout-progress li.is-complete > span,
+.rental-checkout-progress li.is-active > span {
+  border-color: #0d858b;
+  background: #0d858b;
+  color: white;
+}
+.rental-checkout-progress li.is-active small {
+  font-weight: 750;
+}
+.checkout-sticky-summary {
+  position: sticky;
+  align-self: start;
+  top: 78px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -8px 0 18px;
+  padding: 13px 16px;
+  border: 1px solid #dbe6e9;
+  border-radius: 14px;
+  background: #f6fbfbf5;
+  box-shadow: 0 5px 18px #17384a0d;
+  backdrop-filter: blur(12px);
+}
+.rental-date-selects > div {
+  display: grid;
+  gap: 6px;
+}
+.rental-date-trigger {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #d0d7e2;
+  border-radius: 10px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.rental-date-trigger[aria-pressed='true'] {
+  border-color: #0d858b;
+  box-shadow: 0 0 0 2px #0d858b24;
+}
+.rental-calendar-widget {
+  scroll-margin-block: 82px;
+}
+.rental-date-trigger:focus-visible,
+.rental-calendar-day:focus-visible {
+  outline: 3px solid #0d747b;
+  outline-offset: 2px;
+}
+.rental-cart-layout > .rental-checkout-progress {
+  grid-column: 1 / -1;
+}
+.rental-cart-layout > .rental-checkout-panel {
+  grid-column: 1 / -1;
+  overflow: visible;
+}
+.checkout-sticky-summary > div {
+  display: grid;
+  gap: 3px;
+}
+.checkout-sticky-summary span {
+  color: #526574;
+  font-size: 12px;
+}
+.checkout-sticky-summary strong {
+  color: #102f43;
+  font-size: 16px;
+}
+.checkout-sticky-summary .checkout-deposit {
+  text-align: right;
+}
+.field-error {
+  display: block;
+  color: #a02c2c;
+  font-size: 13px;
+}
+.rental-retry-message {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.rental-retry-message .rental-error {
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .rental-checkout-progress {
+    gap: 4px;
+    margin: 12px 0 18px;
+  }
+  .rental-checkout-progress li {
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 5px;
+  }
+  .rental-checkout-progress li > span {
+    width: 28px;
+    height: 28px;
+  }
+  .rental-checkout-progress li small {
+    font-size: 10px;
+  }
+  .checkout-sticky-summary {
+    top: 58px;
+    margin: -8px 0 15px;
+    padding: 11px 12px;
+  }
+  .checkout-sticky-summary span {
+    font-size: 10px;
+  }
+  .checkout-sticky-summary strong {
+    font-size: 14px;
+  }
+  .rental-retry-message {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 380px) {
+  .rental-checkout-progress li {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .rental-checkout-progress li small {
+    min-height: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rental-calendar-widget {
+    scroll-behavior: auto;
+  }
+}

@@ -1,7 +1,12 @@
+import { Suspense } from 'react'
 import type { Metadata, Viewport } from 'next'
 import ChatAssistant from '@/components/chat/ChatAssistant'
 import { getChatConfiguration } from '@/lib/chat-config'
+import { StoreFeedback } from '@/components/layout/store-feedback'
 import './globals.css'
+import './storefront.css'
+import './mobile-catalog.css'
+import './mobile-shell.css'
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
 
@@ -49,6 +54,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="vi">
       <body>
         {children}
+        <Suspense fallback={null}>
+          <StoreFeedback />
+        </Suspense>
         <ChatAssistant {...getChatConfiguration()} />
       </body>
     </html>

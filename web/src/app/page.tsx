@@ -6,8 +6,12 @@ import { SiteFooter } from '@/components/layout/site-footer'
 import Mascot from '@/components/ui/Mascot'
 import { SiteHeader } from '@/components/layout/site-header'
 import { CatalogProductCard } from '@/features/products/catalog-product-card'
+import { readViewerFavorites } from '@/features/favorites/server-data'
 import { getCatalog } from '@/features/products/catalog-server'
 import { CATALOG_CATEGORIES } from '@/features/products/catalog-data'
+import { DeviceSearch } from '@/features/products/device-search'
+import { RecentlyViewed } from '@/features/products/recently-viewed'
+import './mobile-home.css'
 
 const unsplash = (id: string) =>
   `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=900&q=85`
@@ -138,7 +142,7 @@ const STEPS = [
 ]
 
 export default async function HomePage() {
-  const catalog = await getCatalog()
+  const [catalog, viewer] = await Promise.all([getCatalog(), readViewerFavorites()])
   // Số liệu ở hero chỉ tính hàng đặt thuê được; sản phẩm mẫu chỉ dùng khi chưa có hàng thật
   // (bản xem trước cục bộ). Trước đây "34+ thiết bị" và "Giá từ" tính cả 24 mẫu không đặt được.
   const bookable = catalog.products.filter((product) => !product.isSample)
@@ -152,7 +156,7 @@ export default async function HomePage() {
     <>
       <SiteHeader active="home" />
 
-      <main>
+      <main className="store-home">
         <section className="hero">
           <div className="orb orb-a" />
           <div className="orb orb-b" />
@@ -162,10 +166,7 @@ export default async function HomePage() {
               <h1>
                 Công nghệ trong tầm tay, <em>thuê dễ dàng.</em>
               </h1>
-              <p>
-                Thuê thiết bị công nghệ linh hoạt, tiết kiệm và nhanh chóng. Không cần mua, vẫn luôn
-                được trải nghiệm mới nhất.
-              </p>
+              <p>Thuê thiết bị theo ngày, nhận máy linh hoạt và xem giá rõ ràng trước khi đặt.</p>
               <div className="hero-actions">
                 <Link className="primary" href="/san-pham">
                   Khám phá thiết bị <ArrowRight />
@@ -184,6 +185,8 @@ export default async function HomePage() {
               </div>
             </div>
 
+            <DeviceSearch className="home-device-search" />
+
             <div className="hero-visual">
               <div className="hero-card">
                 <Image
@@ -193,7 +196,7 @@ export default async function HomePage() {
                   priority
                   sizes="(max-width: 900px) 80vw, 480px"
                 />
-                {priceLabel && (
+                {priceLabel && bookable.length > 0 && (
                   <span className="price-chip">
                     Chỉ từ <b>{priceLabel}</b>
                   </span>
@@ -227,8 +230,10 @@ export default async function HomePage() {
                 key={category.slug}
                 href={category.slug === 'all' ? '/san-pham' : `/san-pham?danh-muc=${category.slug}`}
               >
-                <CategoryIcon slug={category.slug} />
-                {category.name}
+                <span className="category-icon">
+                  <CategoryIcon slug={category.slug} />
+                </span>
+                <span className="category-label">{category.name}</span>
               </Link>
             ))}
           </div>
@@ -237,8 +242,8 @@ export default async function HomePage() {
         <section className="section shell">
           <div className="section-head">
             <div>
-              <span className="eyebrow">Sản phẩm nổi bật</span>
-              <h2>Thiết bị được chọn nhiều</h2>
+              <span className="eyebrow">Khám phá A.I.R</span>
+              <h2>{bookable.length ? 'Thiết bị nổi bật' : 'Thiết bị tham khảo'}</h2>
             </div>
             <Link href="/san-pham">
               Xem tất cả <ArrowRight />
@@ -246,10 +251,18 @@ export default async function HomePage() {
           </div>
           <div className="product-grid">
             {showcase.map((product) => (
-              <CatalogProductCard key={product.id} product={product} />
+              <CatalogProductCard
+                key={product.id}
+                product={product}
+                signedIn={viewer.signedIn}
+                favorited={viewer.productIds.has(product.id)}
+                favoriteNext="/"
+              />
             ))}
           </div>
         </section>
+
+        <RecentlyViewed />
 
         <section className="benefits">
           <div className="shell benefits-grid">

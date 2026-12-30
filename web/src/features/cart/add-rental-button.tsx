@@ -1,9 +1,11 @@
 'use client'
 
 import { useState } from 'react'
+import { useProductDates } from './product-rental-dates'
 import Link from 'next/link'
 import {
   addRentalProduct,
+  setRentalDates,
   readRentalCartFromStorage,
   RENTAL_CART_STORAGE_KEY,
 } from './rental-cart.ts'
@@ -16,6 +18,7 @@ export function AddRentalButton({
   /** Trang chi tiết có thêm nút trong thanh đặt thuê điện thoại; giữ test id gốc là duy nhất. */
   testId?: string
 }) {
+  const selection = useProductDates()
   const [added, setAdded] = useState(false)
   const [full, setFull] = useState(false)
   const [storageError, setStorageError] = useState('')
@@ -34,8 +37,18 @@ export function AddRentalButton({
         setFull(true)
         return
       }
-      localStorage.setItem(RENTAL_CART_STORAGE_KEY, JSON.stringify(next))
+      const updated = selection?.valid
+        ? setRentalDates(next, selection.dates.start, selection.dates.end)
+        : next
+      localStorage.setItem(RENTAL_CART_STORAGE_KEY, JSON.stringify(updated))
       window.dispatchEvent(new Event('air-rental-cart-change'))
+      window.dispatchEvent(
+        new CustomEvent('air-notice', {
+          detail: selection?.valid
+            ? 'Đã thêm thiết bị và cập nhật lịch cho cả giỏ.'
+            : 'Đã thêm thiết bị vào giỏ thuê.',
+        }),
+      )
       setAdded(true)
       setFull(false)
       setStorageError('')

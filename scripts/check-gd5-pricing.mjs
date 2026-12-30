@@ -83,9 +83,15 @@ try {
   await page.goto(`${baseURL}/gio-thue`)
   await expect(page.getByText(productName, { exact: true })).toBeVisible()
   await expect(page.getByTestId('rental-start')).toBeEnabled()
-  await page.getByTestId('rental-start').selectOption(start)
+  await page.getByTestId('rental-start').click()
+  const calendar = page.getByTestId('rental-date-calendar')
+  await calendar.locator(`[data-date="${start}"]`).click()
   await expect(page.getByTestId('rental-end')).toBeEnabled()
-  await page.getByTestId('rental-end').selectOption(end)
+  await page.getByTestId('rental-end').click()
+  if (start.slice(0, 7) !== end.slice(0, 7)) {
+    await calendar.getByRole('button', { name: 'Tháng sau' }).click()
+  }
+  await calendar.locator(`[data-date="${end}"]`).click()
   await expect(page.getByRole('link', { name: 'Tiếp tục đặt thuê' })).toHaveAttribute(
     'aria-disabled',
     'false',

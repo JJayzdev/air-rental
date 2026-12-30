@@ -48,6 +48,14 @@ export interface CatalogSearchParams {
   'danh-muc'?: string | string[]
   'sap-xep'?: string | string[]
   q?: string | string[]
+  brand?: string | string[]
+  'price-min'?: string | string[]
+  'price-max'?: string | string[]
+  'deposit-min'?: string | string[]
+  'deposit-max'?: string | string[]
+  start?: string | string[]
+  end?: string | string[]
+  available?: string | string[]
   favorite?: string
 }
 

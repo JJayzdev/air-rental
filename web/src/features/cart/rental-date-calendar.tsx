@@ -1,12 +1,14 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 interface RentalDateCalendarProps {
   startDate?: string
   endDate?: string
   availableStartDates: string[]
   availableEndDates: string[]
+  selection?: 'start' | 'end'
+  focusRequest?: number
   disabled?: boolean
   loading?: boolean
   onChange: (start?: string, end?: string) => void
@@ -66,6 +68,8 @@ export function RentalDateCalendar({
   endDate,
   availableStartDates,
   availableEndDates,
+  selection = 'start',
+  focusRequest = 0,
   disabled = false,
   loading = false,
   onChange,
@@ -92,6 +96,7 @@ export function RentalDateCalendar({
 
   const startSet = useMemo(() => new Set(availableStartDates), [availableStartDates])
   const endSet = useMemo(() => new Set(availableEndDates), [availableEndDates])
+  const calendarRef = useRef<HTMLDivElement>(null)
 
   const minMonth = useMemo(() => {
     const anchor = availableStartDates[0] || todayIso
@@ -108,7 +113,20 @@ export function RentalDateCalendar({
     return { year: Math.floor(fallback / 12), month: fallback % 12 }
   }, [availableStartDates, availableEndDates, minMonth])
 
-  const selectingEnd = Boolean(startDate && !endDate)
+  const selectingEnd = selection === 'end' && Boolean(startDate)
+
+  // Only date trigger clicks should move focus; hydration and availability updates should not.
+  useEffect(() => {
+    const targetDate = selection === 'end' ? endDate || startDate : startDate
+    const target = targetDate
+      ? calendarRef.current?.querySelector<HTMLButtonElement>(`[data-date="${targetDate}"]`)
+      : null
+    if (target && !target.disabled) {
+      calendarRef.current?.scrollIntoView({ behavior: 'auto', block: 'nearest' })
+      target.focus({ preventScroll: true })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusRequest])
 
   const cells = useMemo(() => {
     const { year, month } = viewMonth
@@ -157,6 +175,7 @@ export function RentalDateCalendar({
 
   return (
     <div
+      ref={calendarRef}
       className="rental-calendar-widget"
       aria-label="Lịch chọn ngày thuê"
       aria-busy={loading}
@@ -222,6 +241,7 @@ export function RentalDateCalendar({
           return (
             <button
               key={iso}
+              data-date={iso}
               type="button"
               className={classNames.join(' ')}
               disabled={disabled || loading || !isSelectable}

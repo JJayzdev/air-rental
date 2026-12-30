@@ -81,3 +81,22 @@ test('delivery needs a zone while pickup cannot carry one', () => {
     false,
   )
 })
+
+test('pickup note is optional, delivery requires a full address', () => {
+  for (const address of [undefined, '', '   ', 'A', 'a'.repeat(500), 'a'.repeat(501)]) {
+    const customer = { ...base.customer, address }
+    assert.equal(
+      multiBookingRequestSchema.safeParse({ ...base, customer }).success,
+      (address?.length ?? 0) <= 500,
+    )
+    assert.equal(
+      multiBookingRequestSchema.safeParse({
+        ...base,
+        customer,
+        fulfillment: 'delivery',
+        deliveryZoneId: productId,
+      }).success,
+      address?.length === 500,
+    )
+  }
+})

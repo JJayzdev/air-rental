@@ -89,8 +89,14 @@ try {
   await page.goto(`${baseURL}/san-pham/${productSlug}`)
   await page.getByTestId('add-to-rental-cart').click()
   await page.goto(`${baseURL}/gio-thue`)
-  await page.getByTestId('rental-start').selectOption(startDate)
-  await page.getByTestId('rental-end').selectOption(endDate)
+  await page.getByTestId('rental-start').click()
+  const calendar = page.getByTestId('rental-date-calendar')
+  await calendar.locator(`[data-date="${startDate}"]`).click()
+  await page.getByTestId('rental-end').click()
+  if (startDate.slice(0, 7) !== endDate.slice(0, 7)) {
+    await calendar.getByRole('button', { name: 'Tháng sau' }).click()
+  }
+  await calendar.locator(`[data-date="${endDate}"]`).click()
   await page.getByRole('link', { name: 'Tiếp tục đặt thuê' }).click()
   await page.waitForURL(/\/dang-nhap/)
   await signIn(page, '/checkout')

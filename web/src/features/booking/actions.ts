@@ -36,7 +36,7 @@ export async function createRentalBooking(
     customer: {
       name: formData.get('customerName'),
       phone: formData.get('customerPhone'),
-      address: formData.get('customerAddress'),
+      address: formData.get('customerAddress') ?? '',
     },
   })
   if (!parsed.success)
