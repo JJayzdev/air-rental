@@ -17,6 +17,7 @@ import { getVerifiedAppRole } from '@/lib/supabase/auth'
 import { catalogImageUrlsFromInput } from '@/features/products/catalog-images'
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/supabase/database'
+
 function valueOf(formData: FormData, key: string) {
   const value = formData.get(key)
   return typeof value === 'string' ? value : ''
@@ -43,10 +44,22 @@ function refreshCatalog(path: string) {
   revalidatePath('/admin/kho')
 }
 
+function toCategorySlug(name: string) {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+}
+
 export async function saveAdminProduct(formData: FormData): Promise<never> {
   const parsed = adminProductSchema.safeParse({
     productId: valueOf(formData, 'productId'),
     categoryId: valueOf(formData, 'categoryId'),
+    newCategoryName: valueOf(formData, 'newCategoryName'),
     slug: valueOf(formData, 'slug'),
     name: valueOf(formData, 'name'),
     description: valueOf(formData, 'description'),
@@ -67,8 +80,44 @@ export async function saveAdminProduct(formData: FormData): Promise<never> {
   )
   if (!imageUrls) redirect('/admin/san-pham?product=image')
 
+  let categoryId = parsed.data.categoryId
+  if (parsed.data.newCategoryName) {
+    const categoryName = parsed.data.newCategoryName
+    const categorySlug = toCategorySlug(categoryName)
+    if (!categorySlug) redirect('/admin/san-pham?product=invalid')
+
+    const { data: existingCategory } = await supabase
+      .from('categories')
+      .select('id')
+      .eq('slug', categorySlug)
+      .maybeSingle()
+
+    if (existingCategory?.id) {
+      categoryId = existingCategory.id
+    } else {
+      const { data: lastCategory } = await supabase
+        .from('categories')
+        .select('sort_order')
+        .order('sort_order', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+
+      const nextSortOrder = (lastCategory?.sort_order ?? 0) + 1
+      const { data: createdCategory, error: categoryError } = await supabase
+        .from('categories')
+        .insert({ slug: categorySlug, name: categoryName, sort_order: nextSortOrder })
+        .select('id')
+        .single()
+
+      if (categoryError || !createdCategory) redirect('/admin/san-pham?product=failed')
+      categoryId = createdCategory.id
+    }
+  }
+
+  if (!categoryId) redirect('/admin/san-pham?product=invalid')
+
   const payload = {
-    category_id: parsed.data.categoryId,
+    category_id: categoryId,
     slug: parsed.data.slug,
     name: parsed.data.name,
     description: parsed.data.description,
