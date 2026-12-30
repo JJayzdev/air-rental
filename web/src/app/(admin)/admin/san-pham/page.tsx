@@ -62,14 +62,22 @@ export default async function AdminProductsPage({
         >
           <input name="productId" type="hidden" value="" />
           <label>
-            Danh mục
-            <select defaultValue={categories[0]?.id ?? ''} name="categoryId" required>
+            Danh mục có sẵn
+            <select defaultValue={categories[0]?.id ?? ''} name="categoryId">
+              <option value="">-- Hoặc tự tạo danh mục mới bên dưới --</option>
               {categories.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name}
                 </option>
               ))}
             </select>
+          </label>
+          <label>
+            Hoặc nhập tên danh mục mới (ưu tiên nếu có điền)
+            <input
+              name="newCategoryName"
+              placeholder="Ví dụ: Máy chiếu phim, Thiết bị nhà bếp thông minh"
+            />
           </label>
           <label>
             Đường dẫn
@@ -150,14 +158,22 @@ export default async function AdminProductsPage({
                   <form action={saveAdminProduct} className="rental-form rental-admin-form">
                     <input name="productId" type="hidden" value={product.id} />
                     <label>
-                      Danh mục
-                      <select defaultValue={product.categoryId} name="categoryId" required>
+                      Danh mục có sẵn
+                      <select defaultValue={product.categoryId} name="categoryId">
+                        <option value="">-- Hoặc tự tạo danh mục mới bên dưới --</option>
                         {categories.map((category) => (
                           <option key={category.id} value={category.id}>
                             {category.name}
                           </option>
                         ))}
                       </select>
+                    </label>
+                    <label>
+                      Hoặc nhập tên danh mục mới (ưu tiên nếu có điền)
+                      <input
+                        name="newCategoryName"
+                        placeholder="Ví dụ: Máy chiếu phim, Thiết bị nhà bếp thông minh"
+                      />
                     </label>
                     <label>
                       Đường dẫn
