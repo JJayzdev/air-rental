@@ -43,7 +43,12 @@ const optionalCount = z
 export const adminProductSchema = z
   .object({
     productId: z.union([z.literal(''), z.string().uuid()]).transform((value) => value || null),
-    categoryId: z.string().uuid(),
+    categoryId: z
+      .union([z.literal(''), z.string().uuid()])
+      .optional()
+      .default('')
+      .transform((value) => value || null),
+    newCategoryName: z.string().trim().max(80).optional().default(''),
     slug: z.string().trim().min(3).max(80).regex(slugPattern),
     name: z.string().trim().min(3).max(120),
     description: z.string().trim().max(2000),
@@ -53,6 +58,10 @@ export const adminProductSchema = z
     state: z.enum(['draft', 'active', 'archived']),
   })
   .strict()
+  .refine((value) => Boolean(value.categoryId || value.newCategoryName.length >= 2), {
+    message: 'Chọn danh mục có sẵn hoặc nhập tên danh mục mới (tối thiểu 2 ký tự).',
+    path: ['categoryId'],
+  })
 
 export const adminUnitSchema = z
   .object({
