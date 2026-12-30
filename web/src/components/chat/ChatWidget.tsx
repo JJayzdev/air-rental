@@ -12,6 +12,8 @@ interface Message extends ChatReply {
   id: number
   role: 'bot' | 'user'
   time: string
+  // [THÊM MỚI] Link dẫn thẳng sang trang thuê thiết bị khi AI báo còn khả dụng
+  rentalLink?: { href: string; label: string }
 }
 
 let seq = 0
@@ -52,6 +54,7 @@ export default function ChatWidget({
   const [availabilityProduct, setAvailabilityProduct] = useState<{
     id: string
     name: string
+    slug: string // [THÊM MỚI] Lưu slug để tạo URL thuê thiết bị
   } | null>(null)
   const [rentalDates, setRentalDates] = useState({ startDate: '', endDate: '' })
   const generation = useRef(0)
@@ -126,14 +129,15 @@ export default function ChatWidget({
     event.preventDefault()
     if (!availabilityProduct || !rentalDates.startDate || !rentalDates.endDate) return
     const product = availabilityProduct
-    const payload = { action: 'checkAvailability', productId: product.id, ...rentalDates }
+    const dates = { ...rentalDates } // [THÊM MỚI] Giữ lại khoảng ngày đã chọn để ghép vào URL
+    const payload = { action: 'checkAvailability', productId: product.id, ...dates }
     const requestGeneration = generation.current
     setMessages((list) => [
       ...list,
       {
         id: nextId(),
         role: 'user',
-        text: `${product.name}: ${rentalDates.startDate} – ${rentalDates.endDate}`,
+        text: `${product.name}: ${dates.startDate} – ${dates.endDate}`,
         time: nowTime(),
       },
     ])
@@ -146,14 +150,23 @@ export default function ChatWidget({
     })
       .then(async (response) => {
         const result = await response.json()
+        const replyText: string = result.text ?? result.error ?? 'Mình chưa thể kiểm tra lịch.'
+        // [THÊM MỚI] Nếu kết quả báo "còn khả dụng", gắn luôn link tới trang thuê thiết bị
+        const isAvailable = replyText.toLowerCase().includes('còn khả dụng')
         if (generation.current === requestGeneration)
           setMessages((list) => [
             ...list,
             {
               id: nextId(),
               role: 'bot',
-              text: result.text ?? result.error ?? 'Mình chưa thể kiểm tra lịch.',
+              text: replyText,
               time: nowTime(),
+              rentalLink: isAvailable
+                ? {
+                    href: `/san-pham/${product.slug}?start=${dates.startDate}&end=${dates.endDate}`,
+                    label: `Thuê ${product.name} ngay →`,
+                  }
+                : undefined,
             },
           ])
       })
@@ -283,10 +296,15 @@ export default function ChatWidget({
                               {product.isSample && <small>Giá mẫu — cần xác minh</small>}
                             </span>
                           </Link>
+                          {/* [SỬA] Truyền thêm slug: product.slug để tạo URL thuê thiết bị */}
                           <button
                             type="button"
                             onClick={() =>
-                              setAvailabilityProduct({ id: product.id, name: product.name })
+                              setAvailabilityProduct({
+                                id: product.id,
+                                name: product.name,
+                                slug: product.slug,
+                              })
                             }
                           >
                             Kiểm tra lịch
@@ -307,6 +325,17 @@ export default function ChatWidget({
                   >
                     {message.action.label}
                   </button>
+                )}
+
+                {/* [THÊM MỚI] Hiển thị nút dẫn thẳng tới trang thuê khi thiết bị còn khả dụng */}
+                {message.rentalLink && (
+                  <Link
+                    className="chat-action"
+                    href={message.rentalLink.href}
+                    onClick={onClose}
+                  >
+                    {message.rentalLink.label}
+                  </Link>
                 )}
 
                 <time>{message.time}</time>
