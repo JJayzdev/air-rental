@@ -426,46 +426,59 @@ export function RentalCartPanel({
           Lịch chỉ hiển thị ngày có đủ máy cho toàn bộ giỏ. Đơn sẽ kiểm tra lại tồn kho khi xác
           nhận.
         </p>
+        {/* [SỬA] Thay 2 thẻ <select> xổ dọc dài bằng 2 nút cuộn thẳng xuống lịch vuông */}
         <div className="rental-date-selects">
           <label htmlFor="rental-start">
             Ngày nhận
-            <select
+            <button
               id="rental-start"
-              value={cart.start ?? ''}
+              type="button"
               disabled={!hasAllProducts || pendingCalendar}
-              onChange={(event) =>
-                updateCart((current) => setRentalDates(current, event.target.value || undefined))
+              onClick={() =>
+                document
+                  .querySelector('[data-testid="rental-date-calendar"]')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
               }
               data-testid="rental-start"
+              style={{
+                width: '100%',
+                textAlign: 'left',
+                padding: '10px 12px',
+                borderRadius: '10px',
+                border: '1px solid #d0d7e2',
+                background: '#fff',
+                fontWeight: 500,
+                cursor: 'pointer',
+              }}
             >
-              <option value="">Chọn ngày nhận</option>
-              {currentStartDates.map((date) => (
-                <option key={date} value={date}>
-                  {formatDate(date)}
-                </option>
-              ))}
-            </select>
+              {cart.start ? formatDate(cart.start) : 'Chọn trên lịch bên dưới'}
+            </button>
           </label>
           <label htmlFor="rental-end">
             Ngày trả
-            <select
+            <button
               id="rental-end"
-              value={cart.end ?? ''}
+              type="button"
               disabled={!cart.start || pendingCalendar}
-              onChange={(event) =>
-                updateCart((current) =>
-                  setRentalDates(current, current.start, event.target.value || undefined),
-                )
+              onClick={() =>
+                document
+                  .querySelector('[data-testid="rental-date-calendar"]')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
               }
               data-testid="rental-end"
+              style={{
+                width: '100%',
+                textAlign: 'left',
+                padding: '10px 12px',
+                borderRadius: '10px',
+                border: '1px solid #d0d7e2',
+                background: '#fff',
+                fontWeight: 500,
+                cursor: 'pointer',
+              }}
             >
-              <option value="">Chọn ngày trả</option>
-              {currentEndDates.map((date) => (
-                <option key={date} value={date}>
-                  {formatDate(date)}
-                </option>
-              ))}
-            </select>
+              {cart.end ? formatDate(cart.end) : 'Chọn trên lịch bên dưới'}
+            </button>
           </label>
         </div>
         <RentalDateCalendar
