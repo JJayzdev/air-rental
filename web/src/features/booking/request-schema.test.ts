@@ -82,6 +82,19 @@ test('delivery needs a zone while pickup cannot carry one', () => {
   )
 })
 
+test('delivery validates the trimmed address at the five-character boundary', () => {
+  for (const address of [' 1234 ', ' 12345 ']) {
+    const result = multiBookingRequestSchema.safeParse({
+      ...base,
+      customer: { ...base.customer, address },
+      fulfillment: 'delivery',
+      deliveryZoneId: productId,
+    })
+    assert.equal(result.success, address.trim().length === 5)
+    if (result.success) assert.equal(result.data.customer.address, '12345')
+  }
+})
+
 test('pickup note is optional, delivery requires a full address', () => {
   for (const address of [undefined, '', '   ', 'A', 'a'.repeat(500), 'a'.repeat(501)]) {
     const customer = { ...base.customer, address }

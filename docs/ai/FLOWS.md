@@ -54,6 +54,9 @@ Trang sản phẩm: AddRentalButton → localStorage 'air-uuid-rental-cart-v1' {
   │     phí giao: theo delivery_zone; miễn phí nếu (subtotal − giảm) ≥ free_from_vnd
   │     total = subtotal − giảm + phí giao; cọc tính riêng, không bị giảm
 /checkout (yêu cầu đăng nhập)
+  → Giao hàng: khóa nút tạo yêu cầu nếu địa chỉ sau khi cắt khoảng trắng hai đầu
+    không đủ 5–500 ký tự. Báo lỗi khi rời ô và xóa lỗi ngay khi địa chỉ hợp lệ.
+  → Nhận tại cửa hàng: ghi chú có thể để trống, tối đa 500 ký tự.
   → createRentalBooking()        features/booking/actions.ts
       zod multiBookingRequestSchema (≤20 máy, ≤90 ngày, delivery ⇔ có zone)
   → RPC create_multi_product_booking (supabase/migrations/*_pricing.sql)

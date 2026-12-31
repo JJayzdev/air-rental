@@ -1,6 +1,9 @@
 import { z } from 'zod'
 import { calendarDay } from './domain.ts'
 
+export const MIN_DELIVERY_ADDRESS_LENGTH = 5
+export const MAX_ADDRESS_LENGTH = 500
+
 export const rentalCartLineSchema = z
   .object({ productId: z.string().uuid(), quantity: z.number().int().min(1).max(20) })
   .strict()
@@ -46,7 +49,7 @@ export const multiBookingRequestSchema = z
           .string()
           .trim()
           .regex(/^(0|\+84)(3|5|7|8|9)[0-9]{8}$/),
-        address: z.string().trim().max(500).default(''),
+        address: z.string().trim().max(MAX_ADDRESS_LENGTH).default(''),
       })
       .strict(),
   })
@@ -55,7 +58,10 @@ export const multiBookingRequestSchema = z
     if (value.items.reduce((sum, item) => sum + item.quantity, 0) > 20) {
       context.addIssue({ code: 'custom', path: ['items'], message: 'Cart exceeds 20 units' })
     }
-    if (value.fulfillment === 'delivery' && value.customer.address.length < 5) {
+    if (
+      value.fulfillment === 'delivery' &&
+      value.customer.address.length < MIN_DELIVERY_ADDRESS_LENGTH
+    ) {
       context.addIssue({
         code: 'custom',
         path: ['customer', 'address'],

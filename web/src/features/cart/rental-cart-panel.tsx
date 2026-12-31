@@ -11,6 +11,10 @@ import { rentalQuoteKey } from '@/features/pricing/pricing.ts'
 import type { DeliveryZoneView } from '@/features/pricing/types.ts'
 import { rentalDays } from '@/features/booking/domain.ts'
 import {
+  MAX_ADDRESS_LENGTH,
+  MIN_DELIVERY_ADDRESS_LENGTH,
+} from '@/features/booking/request-schema.ts'
+import {
   clearBookingKey,
   getOrCreateBookingKey,
   rotateBookingKey,
@@ -88,6 +92,7 @@ export function RentalCartPanel({
   const [contactName, setContactName] = useState(contactPrefill.name)
   const [contactPhone, setContactPhone] = useState(contactPrefill.phone)
   const [deliveryAddress, setDeliveryAddress] = useState(contactPrefill.address)
+  const [addressTouched, setAddressTouched] = useState(false)
   const [pickupNote, setPickupNote] = useState('')
   const [selectedAddressId, setSelectedAddressId] = useState(savedAddresses[0]?.id ?? '')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -439,6 +444,15 @@ export function RentalCartPanel({
     !pendingCalendar &&
     !activeStartCalendarError &&
     !activeEndCalendarError
+  const isDelivery = fulfillment === 'delivery'
+  const addressLength = (isDelivery ? deliveryAddress : pickupNote).trim().length
+  const addressError =
+    isDelivery && addressLength < MIN_DELIVERY_ADDRESS_LENGTH
+      ? `Vui lòng nhập địa chỉ giao hàng (ít nhất ${MIN_DELIVERY_ADDRESS_LENGTH} ký tự).`
+      : addressLength > MAX_ADDRESS_LENGTH
+        ? `Vui lòng nhập tối đa ${MAX_ADDRESS_LENGTH} ký tự.`
+        : ''
+  const showAddressError = addressTouched && Boolean(addressError)
   const canContinue =
     hasAllProducts &&
     selectedDatesReady &&
@@ -719,14 +733,13 @@ export function RentalCartPanel({
                 errors.name = 'Vui lòng nhập họ tên (ít nhất 2 ký tự).'
               if (!/^(0|\+84)(3|5|7|8|9)[0-9]{8}$/.test(contactPhone.trim()))
                 errors.phone = 'Vui lòng nhập số điện thoại hợp lệ.'
-              if (fulfillment === 'delivery' && deliveryAddress.trim().length < 5)
-                errors.address = 'Vui lòng nhập địa chỉ giao hàng (ít nhất 5 ký tự).'
+              if (addressError) setAddressTouched(true)
               if (fulfillment === 'delivery' && !deliveryZoneId)
                 errors.zone = 'Vui lòng chọn khu vực giao hàng.'
               if (!canContinue)
                 errors.availability = 'Hãy chờ xác nhận lịch trống và báo giá trước khi gửi.'
               setFieldErrors(errors)
-              if (Object.keys(errors).length > 0) event.preventDefault()
+              if (addressError || Object.keys(errors).length > 0) event.preventDefault()
             }}
           >
             <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
@@ -809,9 +822,10 @@ export function RentalCartPanel({
               id="rental-fulfillment"
               name="fulfillment"
               value={fulfillment}
-              onChange={(event) =>
+              onChange={(event) => {
+                setAddressTouched(false)
                 setFulfillment(event.target.value === 'delivery' ? 'delivery' : 'pickup')
-              }
+              }}
             >
               <option value="pickup">Nhận tại cửa hàng</option>
               <option value="delivery">Giao hàng</option>
@@ -890,17 +904,20 @@ export function RentalCartPanel({
             <textarea
               id="rental-address"
               name="customerAddress"
-              maxLength={500}
-              aria-invalid={Boolean(fieldErrors.address)}
+              maxLength={MAX_ADDRESS_LENGTH}
+              required={isDelivery}
+              aria-invalid={showAddressError}
+              aria-describedby={showAddressError ? 'rental-address-error' : undefined}
+              onBlur={() => setAddressTouched(true)}
               value={fulfillment === 'delivery' ? deliveryAddress : pickupNote}
               onChange={(event) => {
                 if (fulfillment === 'delivery') setDeliveryAddress(event.target.value)
                 else setPickupNote(event.target.value)
               }}
             />
-            {fieldErrors.address && (
-              <small className="field-error" role="alert">
-                {fieldErrors.address}
+            {showAddressError && (
+              <small id="rental-address-error" className="field-error" role="alert">
+                {addressError}
               </small>
             )}
             {fieldErrors.availability && (
@@ -913,6 +930,7 @@ export function RentalCartPanel({
               type="submit"
               disabled={
                 !canContinue ||
+                Boolean(addressError) ||
                 !idempotencyKey ||
                 !attemptStorageReady ||
                 !draftReady ||
