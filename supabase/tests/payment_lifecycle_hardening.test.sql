@@ -1,7 +1,7 @@
 -- Kiểm thử củng cố vòng đời thanh toán và hoàn cọc (202611080003_payment_lifecycle_hardening).
 create extension if not exists pgtap with schema extensions;
 begin;
-select plan(8);
+select plan(13);
 set local role postgres;
 
 insert into auth.users(id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -27,27 +27,50 @@ select is(
 
 -- 2. B5: đơn pending còn hạn (30 phút) nhận đủ cọc được gia hạn thêm 24 giờ.
 insert into public.orders(id, code, user_id, state, fulfillment, customer_name, customer_phone,
-    delivery_address, subtotal_vnd, total_vnd, deposit_vnd, idempotency_key, request_hash, expires_at)
+    delivery_address, subtotal_vnd, deposit_vnd, idempotency_key, request_hash, expires_at)
 values
   ('e4100000-0000-4000-8000-000000000001', 'AIR-261108-00000011',
     'e4000000-0000-4000-8000-000000000001', 'pending', 'pickup', 'Hardening Customer', '0912345678',
-    'Pickup', 100000, 100000, 30000, gen_random_uuid(), 'hardening-1', now() + interval '30 minutes'),
+    'Pickup', 100000, 30000, gen_random_uuid(), 'hardening-1', now() + interval '30 minutes'),
   ('e4100000-0000-4000-8000-000000000002', 'AIR-261108-00000012',
     'e4000000-0000-4000-8000-000000000001', 'returning', 'pickup', 'Hardening Customer', '0912345678',
-    'Pickup', 100000, 100000, 30000, gen_random_uuid(), 'hardening-2', now() + interval '1 day'),
+    'Pickup', 100000, 30000, gen_random_uuid(), 'hardening-2', now() + interval '1 day'),
   ('e4100000-0000-4000-8000-000000000003', 'AIR-261108-00000013',
     'e4000000-0000-4000-8000-000000000001', 'returning', 'pickup', 'Hardening Customer', '0912345678',
-    'Pickup', 100000, 100000, 30000, gen_random_uuid(), 'hardening-3', now() + interval '1 day');
+    'Pickup', 100000, 30000, gen_random_uuid(), 'hardening-3', now() + interval '1 day');
 
+select public.apply_sepay_payment('hardening-partial', 10000, 'AIR-261108-00000011', '{}');
+select is((select expires_at from public.orders where code = 'AIR-261108-00000011'),
+  now() + interval '30 minutes', 'partial deposit does not extend the hold');
 select is(
-  public.apply_sepay_payment('hardening-dep-1', 30000, 'CK AIR-261108-00000011', '{"id":3}'::jsonb) ->> 'paymentState',
+  public.apply_sepay_payment('hardening-dep-1', 20000, 'CK AIR-261108-00000011', '{"id":3}'::jsonb) ->> 'paymentState',
   'deposit_paid',
   'paying deposit marks pending order as deposit_paid'
 );
 select ok(
-  (select expires_at > now() + interval '23 hours' from public.orders where id = 'e4100000-0000-4000-8000-000000000001'),
+  (select expires_at >= now() + interval '24 hours' from public.orders where id = 'e4100000-0000-4000-8000-000000000001'),
   'paying deposit extends unexpired pending hold to at least 24 hours'
 );
+
+-- Mô phỏng thời gian trôi qua sau lần gia hạn đầu tiên.
+update public.orders set expires_at = now() + interval '2 hours' where code = 'AIR-261108-00000011';
+select public.apply_sepay_payment('hardening-extra', 1, 'AIR-261108-00000011', '{}');
+select is((select expires_at from public.orders where code = 'AIR-261108-00000011'),
+  now() + interval '2 hours', 'another transfer cannot extend deposit_paid hold');
+select public.apply_sepay_payment('hardening-full', 99999, 'AIR-261108-00000011', '{}');
+select is((select expires_at from public.orders where code = 'AIR-261108-00000011'),
+  now() + interval '2 hours', 'reaching paid does not renew an already extended hold');
+
+insert into public.orders(code, user_id, fulfillment, customer_name, customer_phone,
+    delivery_address, subtotal_vnd, deposit_vnd, idempotency_key, request_hash, expires_at)
+select 'AIR-261108-00000014', user_id, fulfillment, customer_name, customer_phone,
+    delivery_address, subtotal_vnd, deposit_vnd, gen_random_uuid(), 'hardening-4', now() - interval '1 minute'
+from public.orders where code = 'AIR-261108-00000011';
+select public.apply_sepay_payment('hardening-late', 30000, 'AIR-261108-00000014', '{}');
+select is((select expires_at from public.orders where code = 'AIR-261108-00000014'),
+  now() - interval '1 minute', 'late payment cannot revive a hold');
+select is(public.apply_sepay_payment('hardening-late', 30000, 'AIR-261108-00000014', '{}')->>'status',
+  'duplicate', 'repeated webhook remains idempotent');
 
 -- 3. B3: hoàn thành đơn khi mới chỉ trả cọc (chưa trả tiền thuê) không tạo khoản hoàn cọc.
 select public.apply_sepay_payment('hardening-dep-2', 30000, 'CK AIR-261108-00000012', '{"id":4}'::jsonb);

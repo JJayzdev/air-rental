@@ -102,12 +102,17 @@ Ngân hàng → SePay → POST /api/webhooks/sepay (Authorization: Apikey <SEPAY
       tìm mã đơn trong nội dung → insert payments(in) → tổng đã trả:
         ≥ cọc + total → 'paid' · ≥ cọc → 'deposit_paid' · còn lại 'unpaid'
         (không ghi đè refund_pending/refunded)
+        pending còn hạn chuyển từ unpaid sang deposit_paid/paid lần đầu → giữ đến ít nhất
+        24 giờ sau thời điểm xử lý. Chuyển thêm tiền không gia hạn lại.
 Đơn → completed: trigger create_deposit_refund_on_completion
-      refund = min(cọc, tổng đã trả) > 0 → payments(out, deposit_refund, pending), payment_state = refund_pending
+      tiền thuê = subtotal_vnd - discount_vnd + delivery_fee_vnd
+      refund = min(cọc, max(tổng đã trả - tiền thuê, 0))
+      refund > 0 → payments(out, deposit_refund, pending), payment_state = refund_pending
 Đơn → cancelled/expired: trigger create_refund_on_cancellation
       số dư đã nhận > 0 → payments(out, cancellation_refund, pending), payment_state = refund_pending
       tiền đến SAU khi đơn huỷ/hết hạn → apply_sepay_payment tạo ngay cancellation_refund
-Nhân viên chuyển tiền thủ công → bấm "Xác nhận đã hoàn tiền" → completeDepositRefund → RPC complete_deposit_refund → refunded
+Nhân viên chuyển tiền thủ công → bấm "Xác nhận đã hoàn tiền" → completeDepositRefund → RPC complete_deposit_refund
+      khóa đơn trước khoản hoàn → chỉ chuyển refunded khi không còn khoản chờ hoàn
 ```
 
 ## 6. Kho và bảo trì (admin/staff)

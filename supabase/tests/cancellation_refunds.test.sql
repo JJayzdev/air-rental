@@ -1,7 +1,7 @@
 -- Hoàn tiền khi đơn đã nhận tiền bị huỷ/hết hạn (202611080001_cancellation_refunds).
 create extension if not exists pgtap with schema extensions;
 begin;
-select plan(17);
+select plan(21);
 set local role postgres;
 
 insert into auth.users(id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -92,6 +92,20 @@ select lives_ok($$select public.complete_deposit_refund((select id from public.p
 set local role postgres;
 select is((select payment_state from public.orders where id = 'e2100000-0000-4000-8000-000000000001'),
   'refunded'::public.payment_state, 'the order is refunded once the refund is settled');
+
+-- Two late transfers create separate obligations on the same order.
+select public.apply_sepay_payment('refund-4-extra', 5000, 'AIR-261108-00000004', '{}');
+set local role authenticated;
+select lives_ok($$select public.complete_deposit_refund((select id from public.payments
+    where order_id = 'e2100000-0000-4000-8000-000000000004' and kind = 'cancellation_refund'
+      and amount_vnd = 130000))$$, 'settle the first of two refunds');
+select is((select payment_state from public.orders where code = 'AIR-261108-00000004'),
+  'refund_pending'::public.payment_state, 'second refund is still owed');
+select lives_ok($$select public.complete_deposit_refund((select id from public.payments
+    where order_id = 'e2100000-0000-4000-8000-000000000004' and kind = 'cancellation_refund'
+      and amount_vnd = 5000))$$, 'settle the second refund');
+select is((select payment_state from public.orders where code = 'AIR-261108-00000004'),
+  'refunded'::public.payment_state, 'only the last settlement closes the refund');
 
 select * from finish();
 rollback;
