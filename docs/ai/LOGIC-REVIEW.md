@@ -1,5 +1,11 @@
 # Rà soát logic — 07/11/2026
 
+## Cập nhật 31/12/2026 trên local
+
+Điều kiện giao máy và tất toán dựa trên tổng giao dịch thành công. Hoàn cọc được tạo
+khi hoàn thành đơn. Nếu chuyển khoản đến sau khi đã thu tiền mặt, phần dư cần đối soát
+thủ công. Đơn cũ đã hoàn thành còn thiếu tiền chỉ hiển thị để kiểm tra, không mở lại đơn.
+
 Phạm vi: toàn bộ `web/src` (server actions, route handlers, trang đối tác/quản trị/khách) và
 `supabase/migrations` (RPC, RLS, trigger). Baseline trước khi sửa: `npm test` 78/78 pass, lint và
 typecheck sạch. pgTAP chưa chạy được trong lần rà soát này (cần Docker + Supabase CLI).

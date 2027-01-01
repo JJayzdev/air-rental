@@ -85,7 +85,12 @@ pending ──confirm──► confirmed ──► delivering ──► active �
 
 - Khách huỷ: `cancelOwnBooking` → RPC `cancel_booking` (chỉ `pending`).
 - Nhân viên: `/quan-ly-don` → `transitionBooking` → RPC `transition_booking`
-  (`supabase/migrations/*_multi_product_booking.sql`).
+  (`supabase/migrations/202612310001_payment_controls.sql`).
+  - Xác nhận chưa cần thu tiền. Chuyển sang `delivering` cần đủ cọc, sang `active` và
+    `completed` cần đủ `total_vnd + deposit_vnd`. Vẫn nhận trả máy khi khách còn nợ.
+  - Thu tiền mặt qua `record_manual_payment`. Nhân viên xác nhận thu phần cọc còn thiếu
+    hoặc toàn bộ số còn lại. RPC khóa đơn, kiểm tra phiên bản sổ thanh toán và tự tính số tiền.
+    Khi số liệu thay đổi phải tải lại. Gửi lại cùng yêu cầu với cùng khóa chỉ tạo một biên nhận.
   - `pending → confirmed` bị chặn nếu đã quá `expires_at`.
   - `→ delivering/active` yêu cầu mọi máy `available`, `ready_on ≤ hôm nay`, hôm nay nằm trong kỳ
     thuê, và máy không đang ở đơn khác chưa trả.
@@ -93,6 +98,9 @@ pending ──confirm──► confirmed ──► delivering ──► active �
   - `→ completed` đặt `ready_on = hôm nay + 2` (1 ngày vệ sinh) và trigger tạo khoản hoàn cọc.
 - Mọi đổi state ghi vào `order_events` (trigger) → hiện ở "Lịch sử đơn" và `/admin/nhat-ky`.
 - Bảng chuyển trạng thái phía TS (`features/orders/status.ts`) phải khớp RPC.
+
+Kho và dashboard dùng `unit_operational_status`. Trạng thái vật lý được giữ riêng.
+Máy sẵn sàng hôm nay cần trống cả ngày mai để vệ sinh. Lịch xa hơn hiện ở `next_booking`.
 
 ## 5. Thanh toán (chuyển khoản SePay) và hoàn cọc
 

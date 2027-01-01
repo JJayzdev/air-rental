@@ -95,14 +95,18 @@ export default async function AdminUnitsPage({
                   <div>
                     <h3>{unit.assetTag}</h3>
                     <p className="rental-admin-meta">
-                      {unit.productName} · sẵn sàng từ {unit.readyOn}
+                      {unit.productName} · {UNIT_STATE_LABELS[unit.state]}
+                      {unit.readyOn > todayInVietnam() ? ` · sớm nhất từ ${unit.readyOn}` : ''}
+                      {unit.nextBooking ? ` · lịch tiếp theo ${unit.nextBooking}` : ''}
                       {unit.openMaintenanceEndOn
                         ? ` · bảo trì đến ${unit.openMaintenanceEndOn}`
                         : ''}
                     </p>
                   </div>
-                  <span className={`rental-payment-badge is-${unit.state}`}>
-                    {UNIT_STATE_LABELS[unit.state]}
+                  <span
+                    className={`rental-payment-badge is-${unit.operationalStatus === 'ready' ? 'available' : unit.state === 'available' ? 'pending' : unit.state}`}
+                  >
+                    {unit.operationalLabel}
                   </span>
                 </header>
                 <div className="rental-admin-actions">

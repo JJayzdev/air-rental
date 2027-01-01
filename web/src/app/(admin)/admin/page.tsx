@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getAdminDashboard } from '@/features/admin/server-data'
+import { OPERATIONAL_LABELS } from '@/features/admin/labels'
 import { listStaffRentalOrders } from '@/features/orders/server-data'
 import { ORDER_STATE_LABELS } from '@/features/orders/state-labels'
 import { getVerifiedAppRole } from '@/lib/supabase/auth'
@@ -39,10 +40,7 @@ export default async function AdminDashboardPage({
         <div>
           <p className="admin-eyebrow">Tổng quan vận hành</p>
           <h1>Bảng điều khiển</h1>
-          <p className="admin-page-sub">
-            Số liệu theo giờ Việt Nam. Doanh thu chỉ tính giao dịch đã nhận tiền thành công trong
-            tháng này.
-          </p>
+          <p className="admin-page-sub">Số liệu theo giờ Việt Nam. Tổng thu bao gồm cả tiền cọc.</p>
         </div>
         <div className="admin-head-actions">
           <Link className="admin-button admin-button-primary" href="/quan-ly-don">
@@ -93,7 +91,7 @@ export default async function AdminDashboardPage({
             alarm={dashboard.refunds_pending > 0}
             href="/quan-ly-don"
             icon="refund"
-            label="Cọc chờ hoàn"
+            label="Khoản chờ hoàn"
             value={String(dashboard.refunds_pending)}
           />
           <Stat
@@ -127,10 +125,10 @@ export default async function AdminDashboardPage({
             value={String(dashboard.active_rentals)}
           />
           <Stat
-            href="/admin/kho"
+            href={role === 'admin' ? '/admin/kho' : '/admin/bao-tri'}
             icon="warehouse"
-            label="Máy sẵn sàng"
-            value={String(dashboard.available_units)}
+            label="Cho thuê được hôm nay"
+            value={dashboard.unit_counts ? String(dashboard.available_units) : '—'}
           />
           <Stat
             alarm={dashboard.maintenance_units > 0}
@@ -140,18 +138,42 @@ export default async function AdminDashboardPage({
             value={String(dashboard.maintenance_units)}
           />
         </div>
+        {dashboard.unit_counts ? (
+          <>
+            <h3>
+              Phân bổ máy ·{' '}
+              {Object.values(dashboard.unit_counts).reduce((sum, count) => sum + count, 0)} máy
+            </h3>
+            <dl className="admin-unit-breakdown">
+              {Object.entries(OPERATIONAL_LABELS).map(([key, label]) => {
+                const count = dashboard.unit_counts?.[key as keyof typeof OPERATIONAL_LABELS]
+                return count ? (
+                  <div key={key}>
+                    <dt>{label}</dt>
+                    <dd>{count}</dd>
+                  </div>
+                ) : null
+              })}
+            </dl>
+            <p className="rental-notice">
+              Mỗi máy chỉ tính một lần. Thuê hôm nay cần trống cả ngày mai để vệ sinh.
+            </p>
+          </>
+        ) : (
+          <p className="rental-notice">Chưa có dữ liệu vận hành thiết bị.</p>
+        )}
       </section>
 
       <section aria-labelledby="admin-money" className="admin-block">
         <div className="admin-block-head">
           <div>
             <h2 id="admin-money">Dòng tiền tháng này</h2>
-            <p>Tổng hợp doanh thu đã nhận và tiền cọc đã hoàn cho khách.</p>
+            <p>Các khoản thu và hoàn tiền đã ghi nhận thành công.</p>
           </div>
         </div>
         <div className="admin-money-grid">
           <div className="admin-money-card">
-            <span>Doanh thu đã nhận</span>
+            <span>Tổng thu gồm cả cọc</span>
             <strong>{money(dashboard.month_revenue_vnd)}</strong>
             <small>Giao dịch thành công trong tháng</small>
           </div>

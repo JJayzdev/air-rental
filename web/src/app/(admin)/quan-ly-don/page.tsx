@@ -9,6 +9,13 @@ import {
 } from '@/features/orders/server-data'
 import { ORDER_STATE_LABELS } from '@/features/orders/state-labels'
 import { completeDepositRefund } from '@/features/payments/actions'
+import { CashCollectionActions } from '@/features/payments/CashCollectionActions'
+import { getOrderFinancialSummaries } from '@/features/payments/financial-summary'
+import {
+  isVoidedOrder,
+  paymentGateReason,
+  type OrderFinancialSummary,
+} from '@/features/payments/financial-rules'
 import { PAYMENT_KIND_LABELS, PAYMENT_STATE_LABELS } from '@/features/payments/state-labels'
 import { getVerifiedAppRole } from '@/lib/supabase/auth'
 import { money } from '@/lib/format'
@@ -41,6 +48,7 @@ export default async function StaffOrdersPage({
     expired?: string
     identity?: string
     refund?: string
+    cash?: string
     page?: string
     state?: string
     q?: string
@@ -64,6 +72,16 @@ export default async function StaffOrdersPage({
     supabase,
     orders.map((order) => order.id),
   )
+  let financialSummaries = new Map<string, OrderFinancialSummary>()
+  let financialSummaryUnavailable = false
+  try {
+    financialSummaries = await getOrderFinancialSummaries(
+      supabase,
+      orders.map((order) => order.id),
+    )
+  } catch {
+    financialSummaryUnavailable = true
+  }
   const identityDocsEnabled = identityDocumentsEnabled()
   const now = getServerNow()
   const pageCount = Math.max(1, Math.ceil(orderPage.totalCount / STAFF_ORDER_PAGE_SIZE))
@@ -111,9 +129,19 @@ export default async function StaffOrdersPage({
           )}
         </div>
       </form>
-      {params.error && (
+      {params.error && params.error !== 'payment' && params.error !== 'financial' && (
         <p className="rental-error" role="alert">
           Không thể cập nhật trạng thái. Kiểm tra hạn giữ máy, lịch thuê và tình trạng thiết bị.
+        </p>
+      )}
+      {params.error === 'payment' && (
+        <p className="rental-error" role="alert">
+          Chưa thể chuyển trạng thái vì đơn chưa đủ tiền theo bước nghiệp vụ.
+        </p>
+      )}
+      {params.error === 'financial' && (
+        <p className="rental-error" role="alert">
+          Không tải được tình hình tài chính. Chuyển trạng thái đã bị khóa.
         </p>
       )}
       {params.updated && (
@@ -142,6 +170,26 @@ export default async function StaffOrdersPage({
       {params.refund === 'paid' && (
         <p className="rental-message" role="status">
           Đã ghi nhận hoàn tiền cho khách.
+        </p>
+      )}
+      {params.cash === 'received' && (
+        <p className="rental-message" role="status">
+          Đã ghi nhận khoản tiền mặt.
+        </p>
+      )}
+      {params.cash === 'stale' && (
+        <p className="rental-error" role="alert">
+          Sổ thanh toán vừa thay đổi. Tải lại trang và xác nhận lại số tiền.
+        </p>
+      )}
+      {(params.cash === 'failed' || params.cash === 'invalid') && (
+        <p className="rental-error" role="alert">
+          Chưa ghi nhận được tiền mặt. Hãy tải lại trang và kiểm tra sổ thanh toán.
+        </p>
+      )}
+      {financialSummaryUnavailable && (
+        <p className="rental-error" role="alert">
+          Không tải được tình hình tài chính; thao tác thu tiền và các bước cần đủ tiền đã bị khóa.
         </p>
       )}
       {(params.refund === 'failed' || params.refund === 'invalid') && (
@@ -202,13 +250,8 @@ export default async function StaffOrdersPage({
                       {money(item.lineTotalVnd)}
                       {unit && (
                         <small className="rental-assigned-unit">
-                          Máy: {unit.assetTag} · tình trạng:{' '}
-                          {unit.state === 'available'
-                            ? 'bình thường'
-                            : unit.state === 'maintenance'
-                              ? 'bảo trì'
-                              : 'ngừng sử dụng'}{' '}
-                          · mốc vệ sinh sớm nhất: {unit.readyOn}
+                          Thiết bị vật lý: {unit.assetTag} · trạng thái vận hành:{' '}
+                          {unit.operationalLabel} · sẵn sàng từ: {unit.readyOn}
                         </small>
                       )}
                     </li>
@@ -223,6 +266,39 @@ export default async function StaffOrdersPage({
                   ` · Giao ${money(order.deliveryFeeVnd)} (${order.deliveryZoneName})`}
                 {` · Tổng thuê ${money(order.totalVnd)} · Cọc ${money(order.depositVnd)}`}
               </p>
+              {(() => {
+                const summary = financialSummaries.get(order.id)
+                const endedWithoutDebt = isVoidedOrder(order, now)
+                const cannotCollect = endedWithoutDebt || order.state === 'completed'
+                const lockedReason = endedWithoutDebt
+                  ? 'Không thể thu tiền cho đơn đã hủy hoặc hết hạn.'
+                  : order.state === 'completed'
+                    ? 'Đơn đã hoàn thành; chỉ hiển thị dư nợ để đối soát, không thể thu thêm.'
+                    : !summary
+                      ? 'Không tải được sổ thanh toán; hãy tải lại trang.'
+                      : summary.totalDueVnd === 0
+                        ? 'Đã thu đủ tiền thuê và cọc.'
+                        : !summary.canCollect
+                          ? 'Tài khoản hiện tại không thể thu tiền mặt cho đơn này.'
+                          : undefined
+                return summary ? (
+                  <CashCollectionActions
+                    orderId={order.id}
+                    collectedVnd={summary.collectedVnd}
+                    depositDueVnd={endedWithoutDebt ? 0 : summary.depositDueVnd}
+                    totalDueVnd={endedWithoutDebt ? 0 : summary.totalDueVnd}
+                    overpaidVnd={summary.overpaidVnd}
+                    paymentRevision={summary.paymentRevision}
+                    canCollect={summary.canCollect && !cannotCollect}
+                    lockedReason={lockedReason}
+                  />
+                ) : (
+                  <section className="rental-cash-collection" aria-label="Thu tiền mặt">
+                    <h3>Thu tiền mặt</h3>
+                    <p className="rental-notice">{lockedReason}</p>
+                  </section>
+                )
+              })()}
               {(() => {
                 const pendingRefund = order.payments.find(
                   (payment) =>
@@ -262,19 +338,39 @@ export default async function StaffOrdersPage({
                   </Link>
                 )}
                 {NEXT_STATES[order.state]
-                  ?.filter(
+                  ?.map((next) => ({
+                    next,
+                    gate:
+                      next === 'delivering' || next === 'active' || next === 'completed'
+                        ? paymentGateReason(next, financialSummaries.get(order.id))
+                        : null,
+                  }))
+                  .filter(
                     (next) =>
                       !(
                         order.state === 'pending' &&
-                        next === 'confirmed' &&
+                        next.next === 'confirmed' &&
                         Date.parse(order.expiresAt) <= now
                       ),
                   )
-                  .map((next) => (
+                  .map(({ next, gate }) => (
                     <form action={transitionBooking} key={next}>
                       <input type="hidden" name="orderId" value={order.id} />
                       <input type="hidden" name="next" value={next} />
-                      {next === 'cancelled' ? (
+                      {gate ? (
+                        <>
+                          <button
+                            className="primary"
+                            type="button"
+                            disabled
+                            title={gate}
+                            aria-label={`${ORDER_STATE_LABELS[next]} bị khóa: ${gate}`}
+                          >
+                            {ORDER_STATE_LABELS[next]} · cần thanh toán
+                          </button>
+                          <small className="rental-notice">{gate}</small>
+                        </>
+                      ) : next === 'cancelled' ? (
                         <ConfirmSubmitButton
                           label="Hủy đơn"
                           confirmLabel="Xác nhận hủy"

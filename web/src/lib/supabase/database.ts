@@ -66,7 +66,33 @@ export type UnitMaintenanceRow = {
   created_at: string
 }
 
+export type OperationalStatus =
+  | 'unknown'
+  | 'ready'
+  | 'held'
+  | 'reserved'
+  | 'delivering'
+  | 'active'
+  | 'returning'
+  | 'overdue'
+  | 'cleaning'
+  | 'not_ready'
+  | 'maintenance'
+  | 'retired'
+  | 'unlisted'
+
+export type OperationalUnit = {
+  id: string
+  product_id: string
+  asset_tag: string
+  state: 'available' | 'maintenance' | 'retired'
+  ready_on: string
+  operational_status: OperationalStatus
+  next_booking: string | null
+}
+
 export type AdminDashboardRow = {
+  unit_counts?: Partial<Record<OperationalStatus, number>>
   pending_orders: number
   confirmed_orders: number
   active_rentals: number
@@ -213,6 +239,13 @@ export interface Database {
       }>
       user_favorites: Table<{ user_id: string; product_id: string; created_at: string }>
       payments: Table<PaymentRow>
+      manual_payment_receipts: Table<{
+        payment_id: string
+        actor_id: string
+        idempotency_key: string
+        mode: 'deposit' | 'full'
+        payment_revision: string
+      }>
       payment_webhook_events: Table<{
         id: number
         provider: 'sepay'
@@ -353,6 +386,31 @@ export interface Database {
         Returns: Json
       }
       complete_deposit_refund: { Args: { p_payment_id: string }; Returns: undefined }
+      order_financial_summary: {
+        Args: { p_order_ids: string[] }
+        Returns: {
+          order_id: string
+          collected_vnd: number
+          deposit_due_vnd: number
+          total_due_vnd: number
+          overpaid_vnd: number
+          payment_revision: string
+          can_collect: boolean
+        }[]
+      }
+      record_manual_payment: {
+        Args: {
+          p_order_id: string
+          p_mode: 'deposit' | 'full'
+          p_idempotency_key: string
+          p_payment_revision: string
+        }
+        Returns: string
+      }
+      unit_operational_status: {
+        Args: { p_unit_ids?: string[] | null }
+        Returns: OperationalUnit[]
+      }
       discount_code_usage: {
         Args: Record<PropertyKey, never>
         Returns: Array<{ discount_code_id: string; active_uses: number }>

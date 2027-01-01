@@ -1,3 +1,5 @@
+import type { OperationalStatus } from '@/lib/supabase/database'
+
 export const PRODUCT_STATE_LABELS = {
   draft: 'Nháp',
   active: 'Đang cho thuê',
@@ -5,10 +7,26 @@ export const PRODUCT_STATE_LABELS = {
 } as const
 
 export const UNIT_STATE_LABELS = {
-  available: 'Sẵn sàng',
+  available: 'Bình thường',
   maintenance: 'Đang bảo trì',
   retired: 'Ngừng dùng',
 } as const
+
+export const OPERATIONAL_LABELS = {
+  unknown: 'Chưa có dữ liệu vận hành',
+  ready: 'Sẵn sàng cho thuê hôm nay',
+  held: 'Đang giữ chỗ',
+  reserved: 'Đã đặt lịch',
+  delivering: 'Đang bàn giao',
+  active: 'Đang cho thuê',
+  returning: 'Đang kiểm tra khi trả',
+  overdue: 'Quá hạn',
+  cleaning: 'Chờ vệ sinh',
+  not_ready: 'Chưa đến ngày sẵn sàng',
+  maintenance: 'Đang bảo trì',
+  retired: 'Ngừng sử dụng',
+  unlisted: 'Sản phẩm chưa mở thuê',
+} satisfies Record<OperationalStatus, string>
 
 export const MAINTENANCE_REASON_LABELS = {
   scheduled: 'Bảo dưỡng định kỳ',

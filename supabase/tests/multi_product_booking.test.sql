@@ -219,6 +219,8 @@ update public.product_units set state = 'available' where id = (
     and oi.product_id = '51000000-0000-0000-0000-000000000001'
 );
 set local role authenticated;
+select public.record_manual_payment(order_id, 'full', gen_random_uuid(), payment_revision)
+from public.order_financial_summary(array[(select order_id from second_booking)]);
 select lives_ok($$select public.transition_booking((select order_id from second_booking), 'delivering')$$,
   'staff can mark a due, ready booking as delivering');
 select lives_ok($$select public.transition_booking((select order_id from second_booking), 'active')$$,

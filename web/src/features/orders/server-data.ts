@@ -1,4 +1,7 @@
 import 'server-only'
+import { readOperationalUnits } from '@/features/admin/operational-units'
+import { OPERATIONAL_LABELS } from '@/features/admin/labels'
+import type { OperationalStatus } from '@/lib/supabase/database'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, OrderPaymentState, OrderState, PaymentKind } from '@/lib/supabase/database'
 import { clampStaffOrderPage, staffOrderRange, STAFF_ORDER_PAGE_SIZE } from './pagination.ts'
@@ -49,6 +52,8 @@ export interface RentalOrderView {
 }
 
 export interface AssignedUnitView {
+  operationalStatus: OperationalStatus
+  operationalLabel: string
   assetTag: string
   state: 'available' | 'maintenance' | 'retired'
   readyOn: string
@@ -171,10 +176,7 @@ export async function listAssignedUnitsForOrders(
     throw new Error('Không tải được thông tin thiết bị đã cấp phát. Vui lòng thử lại.')
   const unitIds = Array.from(new Set(items.map((item) => item.unit_id)))
   if (!unitIds.length) return new Map()
-  const { data: units, error: unitsError } = await supabase
-    .from('product_units')
-    .select('id,asset_tag,state,ready_on')
-    .in('id', unitIds)
+  const { data: units, error: unitsError } = await readOperationalUnits(supabase, unitIds)
   if (unitsError || !units)
     throw new Error('Không tải được thông tin thiết bị đã cấp phát. Vui lòng thử lại.')
   const byUnit = new Map(
@@ -184,6 +186,8 @@ export async function listAssignedUnitsForOrders(
         assetTag: unit.asset_tag,
         state: unit.state,
         readyOn: unit.ready_on,
+        operationalStatus: unit.operational_status,
+        operationalLabel: OPERATIONAL_LABELS[unit.operational_status],
       },
     ]),
   )

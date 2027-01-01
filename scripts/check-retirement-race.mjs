@@ -142,7 +142,7 @@ try {
   if (retirementResult.code === 0 || !retirementResult.stderr.includes('Unit has a live reservation or custody')) {
     throw new Error(`Retirement was not rejected after the booking won the row lock: ${retirementResult.stderr}`)
   }
-  const state = await psql(`select state::text || ':' || count(r.id)::text
+  const state = await psql(`select u.state::text || ':' || count(r.id)::text
     from public.product_units u left join public.reservations r on r.unit_id = u.id and r.released_at is null
     where u.id = '${unitId}' group by u.state;`)
   if (state.code !== 0 || !state.stdout.trim().endsWith('available:1')) {
@@ -152,7 +152,7 @@ try {
   const retireFirstSql = `
     begin;
     update public.product_units set state = 'retired' where id = '${secondUnitId}';
-    \\echo RETIRE_LOCKED
+    \\echo UNIT_LOCKED
     select pg_sleep(1.5);
     commit;
   `

@@ -89,7 +89,7 @@ components/ui, views/, app-shell.tsx, client-app.tsx, data/products.ts   → pro
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `202611010001_booking_foundation`            | enum, `profiles`, `categories`, `products`, `product_units`, `price_tiers`, `orders`, `order_items`, `reservations` (exclusion constraint chống trùng), `order_events` (trigger ghi lịch sử), RLS gốc |
 | `202611010002_catalog`                       | cột catalog công khai: specs, ảnh, `is_sample`, nguồn/giấy phép ảnh                                                                                                                                   |
-| `202611010003_multi_product_booking`         | `product_units.ready_on`, `booking_calendar`, `transition_booking` (bản dùng hiện tại)                                                                                                                |
+| `202611010003_multi_product_booking`         | `product_units.ready_on`, `booking_calendar`, `transition_booking` (bản cũ)                                                                                                                |
 | `202611010004_product_name_snapshot`         | `order_items.product_name_snapshot` + trigger                                                                                                                                                         |
 | `202611010005_accounts`                      | `customer_addresses`, `user_favorites`, giấy tờ định danh (bảng + Storage policy)                                                                                                                     |
 | `202611010006_payments`                      | `payment_state`, `payments` (sổ cái), `payment_webhook_events`, trigger tạo hoàn cọc khi `completed`, `complete_deposit_refund`                                                                       |
@@ -99,11 +99,13 @@ components/ui, views/, app-shell.tsx, client-app.tsx, data/products.ts   → pro
 | `202611020010_academic_correctness`          | `preview_booking_quote` (anon được gọi), trigger chặn đổi trạng thái máy khi còn đơn/bảo trì                                                                                                          |
 | `202611030001_partners` … `202611060004`     | bảng `partners`, `products.partner_id`, role `partner`, siết RLS đối tác, cột hồ sơ đối tác                                                                                                           |
 | `202611070001_discount_usage_from_orders`    | giới hạn lượt mã giảm giá tính theo đơn còn sống, **`quote_booking` (bản hiện tại)**, `discount_code_usage` cho admin                                                                                 |
-| `202611080001_cancellation_refunds`          | hoàn tiền khi đơn đã nhận tiền bị huỷ/hết hạn; `complete_deposit_refund`, **`admin_dashboard` (bản hiện tại)**                                                                                       |
+| `202611080001_cancellation_refunds`          | hoàn tiền khi đơn đã nhận tiền bị huỷ/hết hạn; `complete_deposit_refund`, `admin_dashboard` (bản cũ)                                                                                       |
 | `202611080002_audit_actor_and_custody_guard` | expire ghi "Hệ thống" trong nhật ký; **`open_unit_maintenance`, `record_order_state_change` (bản hiện tại)**                                                                                          |
 | `202611080003_payment_lifecycle_hardening`   | gia hạn giữ máy +24h khi `deposit_paid`/`paid` (B5), hoàn cọc chỉ phần dư sau tiền thuê (B3), trả `ignored` thay 500 cho reference/số tiền vượt ngưỡng (B4) |
 | `202612290001_optional_pickup_note` | Ghi chú nhận tại cửa hàng không bắt buộc. |
 | `202612300001_payment_refund_locking` | `apply_sepay_payment` gia hạn một lần, `create_deposit_refund_on_completion` tính từ cột nguồn, `complete_deposit_refund` khóa theo đơn. |
+| `202612310001_payment_controls` | `manual_payment_receipts` lưu nhân viên và khóa chống thu trùng. Cập nhật `transition_booking`. |
+| `202612310002_unit_operational_status` | `admin_dashboard` đếm máy theo trạng thái vận hành trong `unit_counts`. |
 
 > Hàm bị `create or replace`/`drop` + tạo lại ở migration sau: **bản có hiệu lực là bản ở migration
 > mới nhất**. Ví dụ `create_multi_product_booking` thật nằm ở `_pricing.sql`, `quote_booking` ở `_discount_usage_from_orders.sql`, `apply_sepay_payment` ở `_cancellation_refunds.sql`.
@@ -136,6 +138,8 @@ components/ui, views/, app-shell.tsx, client-app.tsx, data/products.ts   → pro
 | `create_multi_product_booking`                         | auth                              | Tạo đơn + cấp máy + giữ lịch (atomic)  |
 | `cancel_booking`                                       | chủ đơn                           | Huỷ đơn `pending`                      |
 | `transition_booking`                                   | staff/admin                       | Chuyển trạng thái đơn                  |
+| `order_financial_summary`, `unit_operational_status` | staff/admin | Đối soát và tình trạng máy |
+| `record_manual_payment` | staff/admin ngoài demo | Ghi nhận tiền mặt |
 | `expire_pending_bookings`                              | staff/admin                       | Giải phóng đơn quá hạn giữ             |
 | `apply_sepay_payment`                                  | service_role (webhook)            | Ghi tiền vào, cập nhật `payment_state` |
 | `complete_deposit_refund`                              | staff/admin                       | Đánh dấu đã hoàn cọc                   |

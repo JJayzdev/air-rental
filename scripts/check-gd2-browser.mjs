@@ -203,6 +203,13 @@ try {
     ['completed', 'Hoàn tất'],
   ]
   for (const [state] of states) {
+    if (state === 'delivering') {
+      const handover = card.locator("form:has(input[name='next'][value='delivering']) button")
+      await expect(handover).toBeDisabled()
+      await card.getByRole('button', { name: /Thu toàn bộ còn thiếu/ }).click()
+      await card.getByRole('button', { name: 'Xác nhận đã nhận đủ tiền' }).click()
+      await expect(handover).toBeEnabled()
+    }
     await card.locator(`form:has(input[name='next'][value='${state}']) button`).click()
     await expect
       .poll(() => sql(`select state from public.orders where id='${secondOrder}'`))

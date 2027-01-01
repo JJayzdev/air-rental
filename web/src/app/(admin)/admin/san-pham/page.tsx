@@ -140,7 +140,7 @@ export default async function AdminProductsPage({
                     <div>
                       <h3>{product.name}</h3>
                       <p className="rental-admin-meta">
-                        {product.categoryName} · {product.slug} · {product.availableUnits}/
+                        {product.categoryName} · {product.slug} · {product.availableUnits ?? '—'}/
                         {product.unitCount} máy sẵn sàng
                         {product.isSample ? ' · dữ liệu mẫu' : ''}
                       </p>

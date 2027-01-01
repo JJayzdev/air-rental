@@ -7,6 +7,11 @@ import { multiBookingRequestSchema } from './request-schema.ts'
 import { deliveryErrorMessage, discountErrorMessage } from '@/features/pricing/pricing.ts'
 import { getVerifiedAppRole, getVerifiedUser } from '@/lib/supabase/auth'
 import { createSupabaseServerClient, supabaseIsConfigured } from '@/lib/supabase/server'
+import {
+  getOrderFinancialSummaries,
+  paymentGateReason,
+  type OrderFinancialSummary,
+} from '@/features/payments/financial-summary'
 
 export interface BookingActionState {
   error?: string
@@ -130,6 +135,16 @@ export async function transitionBooking(formData: FormData): Promise<never> {
   }))
   if (!user || !supabase || (role !== 'staff' && role !== 'admin'))
     redirect('/dang-nhap?next=%2Fquan-ly-don')
+  if (next.data === 'delivering' || next.data === 'active' || next.data === 'completed') {
+    let summary: OrderFinancialSummary | undefined
+    try {
+      summary = (await getOrderFinancialSummaries(supabase, [orderId.data])).get(orderId.data)
+    } catch {
+      redirect('/quan-ly-don?error=financial')
+    }
+    const gate = paymentGateReason(next.data, summary)
+    if (gate) redirect('/quan-ly-don?error=payment')
+  }
   const { error } = await supabase.rpc('transition_booking', {
     p_order_id: orderId.data,
     p_next: next.data,

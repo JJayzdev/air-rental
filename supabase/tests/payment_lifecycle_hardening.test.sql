@@ -76,8 +76,8 @@ select is(public.apply_sepay_payment('hardening-late', 30000, 'AIR-261108-000000
 select public.apply_sepay_payment('hardening-dep-2', 30000, 'CK AIR-261108-00000012', '{"id":4}'::jsonb);
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'e4000000-0000-4000-8000-000000000002', true);
-select lives_ok($$select public.transition_booking('e4100000-0000-4000-8000-000000000002', 'completed')$$,
-  'staff completes order with only deposit paid');
+select throws_ok($$select public.transition_booking('e4100000-0000-4000-8000-000000000002', 'completed')$$,
+  'P0001', 'Full payment required', 'deposit alone is insufficient for completion');
 set local role postgres;
 select is(
   (select count(*)::integer from public.payments where order_id = 'e4100000-0000-4000-8000-000000000002' and kind = 'deposit_refund'),
@@ -85,17 +85,17 @@ select is(
   'no deposit refund is created when collected amount does not cover rental total'
 );
 
--- 4. B3: hoàn thành đơn đã trả vượt tiền thuê (115.000 cho thuê 100.000 + cọc 30.000) chỉ hoàn phần dư 15.000.
+-- 4. Tiền nhận chưa đủ cả tiền thuê và cọc. Không tạo khoản hoàn một phần.
 select public.apply_sepay_payment('hardening-part-3', 115000, 'CK AIR-261108-00000013', '{"id":5}'::jsonb);
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'e4000000-0000-4000-8000-000000000002', true);
-select lives_ok($$select public.transition_booking('e4100000-0000-4000-8000-000000000003', 'completed')$$,
-  'staff completes partially overpaid order');
+select throws_ok($$select public.transition_booking('e4100000-0000-4000-8000-000000000003', 'completed')$$,
+  'P0001', 'Full payment required', 'partial settlement blocks completion');
 set local role postgres;
 select is(
-  (select amount_vnd from public.payments where order_id = 'e4100000-0000-4000-8000-000000000003' and kind = 'deposit_refund'),
-  15000::bigint,
-  'refund equals only the excess above rental total, capped at deposit'
+  (select count(*) from public.payments where order_id = 'e4100000-0000-4000-8000-000000000003' and kind = 'deposit_refund'),
+  0::bigint,
+  'no premature partial deposit refund'
 );
 
 select * from finish();

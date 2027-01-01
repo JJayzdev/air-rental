@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { isVoidedOrder } from '@/features/payments/financial-rules'
 import { notFound } from 'next/navigation'
 import { z } from 'zod'
 import { getRentalOrder } from '@/features/orders/server-data'
@@ -33,8 +34,7 @@ export default async function RentalInvoicePage({ params }: { params: Promise<{ 
     .filter((payment) => payment.direction === 'out' && payment.status === 'succeeded')
     .reduce((sum, payment) => sum + payment.amountVnd, 0)
   const total = order.totalVnd + order.depositVnd
-  // Đơn đã huỷ/hết hạn không còn khoản phải trả; tiền đã nhận (nếu có) được hoàn.
-  const closed = order.state === 'cancelled' || order.state === 'expired'
+  const closed = isVoidedOrder(order) || order.state === 'completed'
   const remaining = closed ? 0 : Math.max(total - collected, 0)
 
   return (
@@ -137,7 +137,7 @@ export default async function RentalInvoicePage({ params }: { params: Promise<{ 
             </div>
           )}
           <div>
-            <dt>Còn lại</dt>
+            <dt>Còn phải thanh toán trực tuyến</dt>
             <dd>{money(remaining)}</dd>
           </div>
         </dl>

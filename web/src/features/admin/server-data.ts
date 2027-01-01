@@ -1,9 +1,12 @@
 import 'server-only'
+import { readOperationalUnits } from './operational-units'
+import { OPERATIONAL_LABELS } from './labels'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
   AdminDashboardRow,
   Database,
   MaintenanceReason,
+  OperationalStatus,
   OrderState,
 } from '@/lib/supabase/database'
 
@@ -20,7 +23,7 @@ export interface AdminProductView {
   depositVnd: number
   imageUrls: string[]
   unitCount: number
-  availableUnits: number
+  availableUnits: number | null
 }
 
 export interface AdminUnitView {
@@ -30,6 +33,9 @@ export interface AdminUnitView {
   assetTag: string
   state: 'available' | 'maintenance' | 'retired'
   readyOn: string
+  operationalStatus: OperationalStatus
+  operationalLabel: string
+  nextBooking: string | null
   openMaintenanceId: string | null
   openMaintenanceEndOn: string | null
 }
@@ -105,6 +111,7 @@ export async function getAdminDashboard(supabase: ServerDbClient): Promise<Admin
     month_revenue_vnd: Number(row.month_revenue_vnd),
     month_refunds_vnd: Number(row.month_refunds_vnd),
     available_units: Number(row.available_units),
+    unit_counts: row.unit_counts,
     maintenance_units: Number(row.maintenance_units),
     pending_identity_documents: Number(row.pending_identity_documents),
   }
@@ -130,7 +137,7 @@ export async function listAdminProducts(supabase: ServerDbClient): Promise<Admin
   const [{ data: categories, error: categoriesError }, { data: units, error: unitsError }] =
     await Promise.all([
       supabase.from('categories').select('id,name'),
-      supabase.from('product_units').select('id,product_id,state'),
+      readOperationalUnits(supabase),
     ])
   if (categoriesError || !categories)
     throw new Error('Không tải được danh mục sản phẩm. Vui lòng thử lại.')
@@ -151,16 +158,15 @@ export async function listAdminProducts(supabase: ServerDbClient): Promise<Admin
       depositVnd: Number(product.deposit_vnd),
       imageUrls: Array.isArray(product.image_urls) ? product.image_urls : [],
       unitCount: owned.length,
-      availableUnits: owned.filter((unit) => unit.state === 'available').length,
+      availableUnits: owned.some((unit) => unit.operational_status === 'unknown')
+        ? null
+        : owned.filter((unit) => unit.operational_status === 'ready').length,
     }
   })
 }
 
 export async function listAdminUnits(supabase: ServerDbClient): Promise<AdminUnitView[]> {
-  const { data: units, error } = await supabase
-    .from('product_units')
-    .select('id,product_id,asset_tag,state,ready_on')
-    .order('asset_tag', { ascending: true })
+  const { data: units, error } = await readOperationalUnits(supabase)
   if (error || !units) throw new Error('Không tải được danh sách thiết bị. Vui lòng thử lại.')
   const productIds = Array.from(new Set(units.map((unit) => unit.product_id)))
   const [{ data: products, error: productsError }, { data: openMaintenance, error: openError }] =
@@ -187,6 +193,9 @@ export async function listAdminUnits(supabase: ServerDbClient): Promise<AdminUni
       assetTag: unit.asset_tag,
       state: unit.state,
       readyOn: unit.ready_on,
+      operationalStatus: unit.operational_status,
+      operationalLabel: OPERATIONAL_LABELS[unit.operational_status],
+      nextBooking: unit.next_booking,
       openMaintenanceId: open?.id ?? null,
       openMaintenanceEndOn: open?.expected_end_on ?? null,
     }

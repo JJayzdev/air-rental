@@ -26,7 +26,10 @@ export default async function AdminMaintenancePage({
   const params = await searchParams
   const openRecords = records.filter((record) => record.completedOn === null)
   const eligibleUnits = units.filter(
-    (unit) => unit.state === 'available' && unit.openMaintenanceId === null,
+    (unit) =>
+      unit.state === 'available' &&
+      unit.openMaintenanceId === null &&
+      !['delivering', 'active', 'returning', 'overdue'].includes(unit.operationalStatus),
   )
 
   return (
@@ -70,7 +73,7 @@ export default async function AdminMaintenancePage({
               <select defaultValue={eligibleUnits[0]?.id ?? ''} name="unitId" required>
                 {eligibleUnits.map((unit) => (
                   <option key={unit.id} value={unit.id}>
-                    {unit.assetTag} · {unit.productName}
+                    {unit.assetTag} · {unit.productName} · {unit.operationalLabel}
                   </option>
                 ))}
               </select>
